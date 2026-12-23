@@ -6,6 +6,8 @@ const $ = (id) => document.getElementById(id);
 const SAVED = 'nizhal-trip-2';
 const FIRST_VISIT = { number: '29C' };
 const RECENT_LIMIT = 5;
+// Started in December 2026, but no stop list is published yet.
+const TOO_NEW = ['170V', '63X', '114AX'];
 const BACK_TO_NOW = 5 * 60000; // Time away after which the page returns to the current time.
 
 let buses = new Map();
@@ -173,8 +175,10 @@ function sunnySide(pieces, hop) {
 }
 
 function drawCalls({ pieces }, minute) {
-  const { stops, times } = current();
+  const { stops, times, estimated } = current();
   const { board, exit } = trip;
+  $('note').hidden = !estimated;
+  $('note').textContent = 'This route started in December 2026. Only its main points are known, so the road and times are estimates.';
   let before = '';
   $('calls').replaceChildren(...stops.map(([name], i) => {
     const riding = i >= board && i < exit;
@@ -276,7 +280,9 @@ function onType() {
   fitNumber();
   const found = findBuses(buses, typed);
   openMatches(found);
-  if (typed && !found.length) showNote(`No timetable for bus ${typed}. Check the number on the board.`);
+  if (typed && !found.length) showNote(TOO_NEW.includes(plain(typed))
+    ? `Bus ${typed.toUpperCase()} is new or just changed. MTC has not published its stops yet.`
+    : `No timetable for bus ${typed}. Check the number on the board.`);
 }
 
 const rows = () => [...$('matches').querySelectorAll('[role=option]')];

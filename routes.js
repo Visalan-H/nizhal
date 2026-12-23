@@ -8,12 +8,13 @@ const distance = (a, b) => Math.hypot(a[1] - b[1], (a[2] - b[2]) * 0.974);
 export function groupByNumber(stops, routes, roads) {
   const legs = new Map(roads.map(([from, to, ...path]) => [`${from}-${to}`, path]));
   const buses = new Map();
-  for (const [number, trips, indexes, times] of routes) {
+  for (const [number, trips, indexes, times, estimated] of routes) {
     if (!buses.has(number)) buses.set(number, []);
     buses.get(number).push({
       number,
       trips,
       times,
+      estimated: Boolean(estimated),
       stops: indexes.map((i) => stops[i]),
       legs: indexes.slice(1).map((to, i) => legs.get(`${indexes[i]}-${to}`)),
     });
@@ -27,11 +28,12 @@ function reversedLeg(leg) {
   return back;
 }
 
-export function reversed({ number, stops, times, legs }) {
+export function reversed({ number, stops, times, legs, estimated }) {
   const end = times.at(-1);
   return {
     number,
     trips: 0,
+    estimated,
     stops: [...stops].reverse(),
     times: times.map((t) => end - t).reverse(),
     legs: legs.map(reversedLeg).reverse(),

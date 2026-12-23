@@ -48,3 +48,17 @@ test('well-known buses show their main route first', () => {
   assert.equal(ends('113'), 'Guindy - Redhills');
   assert.equal(ends('1'), 'Thiruvanmiyur - Thiruvottiyur');
 });
+
+test('no busy route jumps across the city and back', () => {
+  const km = (a, b) => Math.hypot((a[1] - b[1]) * 110.6, (a[2] - b[2]) * 108.45);
+  const jumps = [];
+  for (const list of buses.values()) {
+    for (const { number, trips, stops } of list.filter((d) => d.trips >= 10)) {
+      for (let i = 1; i < stops.length - 1; i++) {
+        const extra = km(stops[i - 1], stops[i]) + km(stops[i], stops[i + 1]) - km(stops[i - 1], stops[i + 1]);
+        if (extra > 6) jumps.push(`${number} (${trips}) at ${stops[i][0]}`);
+      }
+    }
+  }
+  assert.deepEqual(jumps, []);
+});

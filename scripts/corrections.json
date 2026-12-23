@@ -1,0 +1,21 @@
+{
+  "note": "Faults in the source feed, found by comparing it with the April 2026 MTC app timetable and public listings on 23 December 2026.",
+  "rename": { "202XR2": "202X", "21 - FORESHORE ESTATE": "21" },
+  "drop_numbers": ["40HR1"],
+  "drop_stop_names": ["Dead Kilometer"],
+  "drop_stops": {
+    "51CX": ["S03075"], "77FCT": ["S01646"], "512A": ["S03047"], "118P": ["S02901"], "55B": ["Korattur Lake Stop"],
+    "S67": ["Velachery TANSI Nagar"], "57B": ["Karimedu"], "M88ET": ["Periyar Nagar B.T."], "S73": ["Ambattur O.T. B.T."],
+    "54TCT": ["Chellammal College"], "188ET": ["Corporation of Chennai"], "57F": ["Surapedu"], "4": ["S01968"]
+  },
+  "drop_versions": [
+    ["S47", "Muthapudupet", "Avadi"], ["512S", "Redhills", "Siruvada", 28], ["512S", "Siruvada", "Redhills", 26],
+    ["56PA", "Veppampattu", "Tondiarpet"], ["500V", "Venbakkam", "Tambaram"], ["597CX", "Iyyappan Temple", "Thirunindravoor"],
+    ["557C", "Kallur", "Redhills"], ["557X", "Gummidi", "M.M.B.T."], ["129C", "Besant Nagar", "Perambur", 14],
+    ["63", "Thiruverkadu", "ICF", 12], ["S49", "Avadi", "Kakkanji Nagar"], ["S49", "Nasic Nagar", "Avadi"],
+    ["M51DCT", "Saidapet", "Pudupakkam", 35], ["M51DCT", "Pudupakkam", "Saidapet", 31],
+    ["153T", "M.G.R. Koyambedu", "Thiruvallur"], ["153T", "Thiruvallur", "M.G.R. Koyambedu"],
+    ["88C", "Kundrathur", "Royapuram"], ["523A", "Karumbakkam", "Thiruvanmiyur"]
+  ],
+  "add_from_april": [["557C", "Kallur"], ["557C", "Redhills"], ["153T", "Koyambedu"], ["153T", "Thiruvallur"], ["S169", ""]]
+}
