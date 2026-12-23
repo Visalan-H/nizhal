@@ -3,18 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nizhal bus shade</title>
+<meta name="description" content="Find the shadier side of a Chennai MTC bus for your route and departure time.">
+<title>Nizhal | Bus shade in Chennai</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Cpath fill='%23ffc83d' d='M0 0h1v2H0z'/%3E%3Cpath fill='%232456c7' d='M1 0h1v2H1z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Anek+Tamil:wght@700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-  <h1>Nizhal <span lang="ta">நிழல்</span></h1>
+  <header>
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="27" cy="13" r="12" fill="#ffc83d"/>
+      <g fill="currentColor">
+        <rect x="2" y="8" width="28" height="27" rx="7"/>
+        <path d="M5 33h5v5H5zm17 0h5v5h-5z"/>
+      </g>
+      <path d="M6 16q0-2 2-2h16q2 0 2 2v8H6z" fill="white"/>
+      <path d="M8 29h2m12 0h2" stroke="white" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <h1>Nizhal <span lang="ta">நிழல்</span></h1>
+    <span>Chennai MTC</span>
+  </header>
 
   <section class="sign" aria-label="Your bus">
+    <label class="number" for="number">Bus no.</label>
     <input id="number" role="combobox" aria-label="Bus number" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
-      placeholder="Bus" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
+      placeholder="Search" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
     <div class="pick towards">
       <label for="direction">Towards</label>
       <strong id="direction-text"></strong>
@@ -30,17 +44,18 @@
     <div role="status">
       <h2 id="title">Loading routes</h2>
       <p id="reason"></p>
+      <p id="note" hidden></p>
     </div>
     <div class="stage">
       <p class="side"><b>Left</b><span id="left"></span></p>
-      <svg id="bus" viewBox="40 50 240 310" role="img" aria-label="Bus seen from above, with the shady seats in blue"></svg>
+      <svg id="bus" viewBox="80 50 160 310" role="img" aria-label="Bus seen from above, with the shady seats in blue"></svg>
       <p class="side"><b>Right</b><span id="right"></span></p>
     </div>
   </section>
 
   <section class="controls" aria-label="Time and stops">
     <div class="clock">
-      <label for="time">Leaving at <output id="clock" for="time"></output></label>
+      <label for="time">Departure · IST <output id="clock" for="time"></output></label>
       <button id="now" type="button">Now</button>
       <div class="pick day">
         <strong id="date-text"></strong>
@@ -49,7 +64,7 @@
     </div>
     <div class="slider">
       <div id="day" aria-hidden="true"></div>
-      <input id="time" type="range" min="240" max="1435" step="5">
+      <input id="time" type="range" min="0" max="1435" step="5">
     </div>
     <div class="stops">
       <div class="pick"><label for="board">Get on</label><strong id="board-text"></strong><select id="board"></select></div>
@@ -65,13 +80,18 @@
 <div class="below">
 <section class="route" id="route" aria-labelledby="route-title">
   <div class="road">
-    <h3 id="route-title"></h3>
+    <div class="map-heading">
+      <div>
+        <h3 id="route-title"></h3>
+        <p id="summary"></p>
+      </div>
+      <p class="key"><span class="shady">Shade</span><span class="sunny">Sun</span></p>
+    </div>
     <canvas id="map" role="img" aria-label="Map of the route. The list of stops below has the same facts."></canvas>
-    <p class="key">Each stripe is one side of the bus. <span class="sunny">Sun</span> &nbsp;<span class="shady">Shade</span></p>
+    <p class="caption">Each stripe shows one side of the bus. North is up.</p>
   </div>
   <div class="calls">
-    <h3>Stops and sun</h3>
-    <p class="note" id="note" hidden></p>
+    <h3>Sun by stop</h3>
     <ol id="calls"></ol>
   </div>
 </section>

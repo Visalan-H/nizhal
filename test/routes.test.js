@@ -62,3 +62,11 @@ test('no busy route jumps across the city and back', () => {
   }
   assert.deepEqual(jumps, []);
 });
+
+test('a return trip without a matching route identifies its source', () => {
+  const list = [buses.get('29C')[0]];
+  const back = returnTrip(list, { direction: 0, board: 0, exit: list[0].stops.length - 1 });
+  assert.equal(list[back.direction].reversedFrom, 0);
+  assert.equal(list[back.direction].estimated, true);
+  assert.equal(list[back.direction].stops[0], list[0].stops.at(-1));
+});

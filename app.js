@@ -1,4 +1,4 @@
-import { findBuses, groupByNumber, plain, returnTrip } from './routes.js';
+import { findBuses, groupByNumber, plain, returnTrip, reversed } from './routes.js';
 import { rideShade, sunPosition } from './sun.js';
 import { allRoads, drawMap } from './map.js';
 
@@ -53,6 +53,10 @@ function ride(minute) {
 
 function chooseBus(number, saved = {}) {
   const list = buses.get(number);
+  if (Number.isInteger(saved.reversedFrom) && list[saved.reversedFrom]) {
+    const source = list[saved.reversedFrom];
+    saved.direction = list.push(reversed(source, saved.reversedFrom)) - 1;
+  }
   const direction = list[saved.direction] ? saved.direction : 0;
   trip = { number, direction, board: 0, exit: list[direction].stops.length - 1 };
   const known = saved.direction === direction && saved.board < saved.exit && saved.exit <= trip.exit;
@@ -66,7 +70,7 @@ function chooseBus(number, saved = {}) {
 
 function save() {
   try {
-    localStorage.setItem(SAVED, JSON.stringify({ ...trip, recent, skip: $('skip').checked }));
+    localStorage.setItem(SAVED, JSON.stringify({ ...trip, reversedFrom: current().reversedFrom, recent, skip: $('skip').checked }));
   } catch {}
 }
 
@@ -89,7 +93,11 @@ function drawDirections() {
 
 // Draws everything that depends on the bus, the stops or the date.
 function drawTrip() {
-  const { stops } = current();
+  const { stops, times, estimated, reversedFrom } = current();
+  $('note').hidden = !estimated;
+  $('note').textContent = reversedFrom !== undefined
+    ? 'Return route unconfirmed. Check the stops before you board.'
+    : 'Estimated route. Only the main stops are known.';
   const options = stops.map((s, i) => new Option(s[0], i));
   drawDirections();
   $('direction-text').textContent = shortName(stops.at(-1)[0]);
@@ -100,6 +108,8 @@ function drawTrip() {
   $('board-text').textContent = shortName(stops[trip.board][0]);
   $('exit-text').textContent = shortName(stops[trip.exit][0]);
   $('route-title').textContent = `${trip.number} to ${shortName(stops.at(-1)[0])}`;
+  const minutes = times[trip.exit] - times[trip.board];
+  $('summary').textContent = `${trip.exit - trip.board + 1} stops · ${minutes} min${estimated ? ' · Estimated route' : ''}`;
   save();
   drawDay();
   drawAnswer();
@@ -128,16 +138,16 @@ function verdict({ sit, minutes }) {
       : ['Either side', 'Both sides get about the same sun.'];
   }
   if (sit === 'left' && $('skip').checked) {
-    return ['Right, aisle seat', "Shade is on the ladies' side. Or stand left."];
+    return ['Right aisle seat', "The left is shadier but may be reserved."];
   }
   const other = sit === 'left' ? 'right' : 'left';
-  return [`Sit ${sit}`, `${Math.round(minutes[sit])} min of sun instead of ${Math.round(minutes[other])}.`];
+  const saved = Math.round(minutes[other]) - Math.round(minutes[sit]);
+  return [`Sit on the ${sit}`, saved > 0 ? `About ${saved} min less sun on this trip.` : 'The sunlight is weaker on this side.'];
 }
 
 function sideNote({ sit, minutes }, side) {
-  if (sit === 'dark') return 'no sun';
-  if (sit === 'either') return `${Math.round(minutes[side])} min of sun`;
-  return sit === side ? 'shade' : 'sun';
+  if (sit === 'dark') return 'No sun';
+  return `${Math.round(minutes[side])} min sun`;
 }
 
 function drawAnswer() {
@@ -154,7 +164,8 @@ function drawAnswer() {
   if ($('reason').textContent !== reason) $('reason').textContent = reason;
   $('left').textContent = sideNote(result, 'left');
   $('right').textContent = sideNote(result, 'right');
-  $('bus').innerHTML = busPicture(sunny);
+  $('answer').dataset.sunny = sunny;
+  $('bus').setAttribute('aria-label', sunny ? `Bus facing up. More intense sun on the ${sunny}.` : 'Bus facing up. Both sides are similar.');
   shineFrom(result);
   drawCalls(result, minute);
   drawRoute(result, minute);
@@ -175,10 +186,8 @@ function sunnySide(pieces, hop) {
 }
 
 function drawCalls({ pieces }, minute) {
-  const { stops, times, estimated } = current();
+  const { stops, times } = current();
   const { board, exit } = trip;
-  $('note').hidden = !estimated;
-  $('note').textContent = 'This route started in December 2026. Only its main points are known, so the road and times are estimates.';
   let before = '';
   $('calls').replaceChildren(...stops.map(([name], i) => {
     const riding = i >= board && i < exit;
@@ -210,9 +219,9 @@ function shineFrom({ sit, sunAngle }) {
   $('answer').style.setProperty('--sun-y', `${50 - reach * Math.cos(turn)}%`);
 }
 
-function busPicture(sunny) {
+function busPicture() {
   const seat = (x, y, side) =>
-    `<rect class="seat${side === sunny ? ' lit' : ''}" x="${x}" y="${y}" width="19" height="17" rx="5"/>`;
+    `<rect class="seat ${side}" x="${x}" y="${y}" width="19" height="17" rx="5"/>`;
   const seats = [];
   for (let y = 116; y < 320; y += 25) {
     // The gaps on the left are the two doors.
@@ -220,9 +229,12 @@ function busPicture(sunny) {
     seats.push(seat(168, y, 'right'), seat(189, y, 'right'));
   }
   return `
+    <path class="tyres" d="M101 96v22m118-22v22M101 293v22m118-22v22"/>
     <path class="mirror" d="M103 80L90 74V88M217 80L230 74V88"/>
     <path class="body" d="M102 76Q102 64 114 63Q160 57 206 63Q218 64 218 76V342Q218 348 212 348H108Q102 348 102 342Z"/>
     <path class="glass" d="M110 74Q160 64 210 74V86Q160 78 110 86Z"/>
+    <path class="lights" d="M112 69l10-1m76 0 10 1"/>
+    <path class="rear" d="M111 341h9m80 0h9"/>
     <circle class="wheel" cx="190" cy="100" r="7"/>
     <path class="door" d="M102 117V132M102 267V282"/>
     ${seats.join('')}`;
@@ -244,6 +256,7 @@ function matchRow(number) {
 
 function openMatches(found, heading) {
   active = -1;
+  $('number').removeAttribute('aria-activedescendant');
   $('matches').replaceChildren(...found.map(matchRow));
   $('matches').setAttribute('role', 'listbox');
   $('matches').setAttribute('aria-label', heading ?? 'Matching buses');
@@ -372,9 +385,13 @@ function listen() {
   });
   $('now').addEventListener('click', refreshNow);
   $('more').addEventListener('click', () => $('route').scrollIntoView());
-  new ResizeObserver(drawAnswer).observe($('map'));
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAnswer);
-  document.fonts?.ready.then(drawAnswer);
+  const redrawMap = () => {
+    const minute = Number($('time').value);
+    drawRoute(ride(minute), minute);
+  };
+  new ResizeObserver(redrawMap).observe($('map'));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redrawMap);
+  document.fonts?.ready.then(redrawMap);
   setInterval(() => live && !document.hidden && refreshNow(), 60000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hiddenAt = Date.now();
@@ -404,6 +421,7 @@ async function load(name) {
 }
 
 try {
+  $('bus').innerHTML = busPicture();
   const [stops, routes, legs] = await Promise.all(['stops', 'routes', 'legs'].map(load));
   buses = groupByNumber(stops, routes, legs);
   roads = allRoads(stops, legs);

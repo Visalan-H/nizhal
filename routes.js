@@ -28,12 +28,13 @@ function reversedLeg(leg) {
   return back;
 }
 
-export function reversed({ number, stops, times, legs, estimated }) {
+export function reversed({ number, stops, times, legs }, reversedFrom) {
   const end = times.at(-1);
   return {
     number,
     trips: 0,
-    estimated,
+    estimated: true,
+    reversedFrom,
     stops: [...stops].reverse(),
     times: times.map((t) => end - t).reverse(),
     legs: legs.map(reversedLeg).reverse(),
@@ -68,6 +69,6 @@ export function returnTrip(directions, { direction, board, exit }) {
     const miss = Math.max(distance(other[on], stops[exit]), distance(other[off], stops[board]));
     if (on < off && miss < 0.01) return { direction: index, board: on, exit: off };
   }
-  directions.push(reversed(directions[direction]));
+  directions.push(reversed(directions[direction], direction));
   return { direction: directions.length - 1, board: stops.length - 1 - exit, exit: stops.length - 1 - board };
 }
