@@ -37,7 +37,7 @@ button:hover { border-color: var(--ink); }
 .number { padding: 10px 0 6px 14px; }
 #number { width: 100%; height: 50px; padding: 0; border: 0; background: none; color: #fff; font-size: 44px; font-weight: 800; font-stretch: 75%; text-transform: uppercase; }
 .number { width: 112px; }
-#number.long { font-size: 23px; }
+#number.long { font-size: 20px; }
 .towards { position: relative; padding: 10px 6px 8px 12px; border-left: 1.5px solid #ffffff4d; }
 .towards strong { display: block; font-size: 21px; line-height: 1.15; font-weight: 700; font-stretch: 88%; margin-top: 3px; }
 .towards small { display: block; font-size: 14px; color: #ffd9dd; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
