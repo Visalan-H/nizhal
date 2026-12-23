@@ -1,14 +1,18 @@
 import { findBuses, groupByNumber, plain, returnTrip } from './routes.js';
-import { rideShade } from './sun.js';
+import { rideShade, sunPosition } from './sun.js';
+import { allRoads, drawMap } from './map.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVED = 'nizhal-trip-2';
 const FIRST_VISIT = { number: '29C' };
 const RECENT_LIMIT = 5;
+const BACK_TO_NOW = 5 * 60000; // Time away after which the page returns to the current time.
 
 let buses = new Map();
 let trip = { number: '', direction: 0, board: 0, exit: 0 };
+let roads = [];
 let recent = [];
+let hiddenAt = 0;
 let live = true; // Follows the clock until the time or date is changed.
 let active = -1;
 
@@ -93,8 +97,7 @@ function drawTrip() {
   $('exit').value = trip.exit;
   $('board-text').textContent = shortName(stops[trip.board][0]);
   $('exit-text').textContent = shortName(stops[trip.exit][0]);
-  $('from').textContent = stops[trip.board][0];
-  $('to').textContent = stops[trip.exit][0];
+  $('route-title').textContent = `${trip.number} to ${shortName(stops.at(-1)[0])}`;
   save();
   drawDay();
   drawAnswer();
@@ -151,10 +154,47 @@ function drawAnswer() {
   $('left').textContent = sideNote(result, 'left');
   $('right').textContent = sideNote(result, 'right');
   $('bus').innerHTML = busPicture(result, sunny);
-  $('strip').innerHTML = ['left', 'right'].map((side) => {
-    const parts = result.pieces.map((p) => `<i style="flex:${p.length}"${p.side === side ? ' data-sun' : ''}></i>`).join('');
-    return `<div class="track"><span>${side === 'left' ? 'Left' : 'Right'}</span><div>${parts}</div></div>`;
-  }).join('');
+  drawCalls(result, minute);
+  drawRoute(result, minute);
+}
+
+function drawRoute({ pieces }, minute) {
+  const { stops, times, legs } = current();
+  const { board, exit } = trip;
+  const middle = minute + (times[exit] - times[board]) / 2;
+  const sun = sunPosition(startOf(middle), stops[board][1], stops[board][2]);
+  drawMap($('map'), { stops, legs, roads, board, exit, pieces, azimuth: sun.elevation > 0 ? sun.azimuth : null });
+}
+
+function sunnySide(pieces, hop) {
+  const sum = { left: 0, right: 0, none: 0 };
+  for (const p of pieces) if (p.hop === hop) sum[p.side] += p.length;
+  return Object.keys(sum).reduce((a, b) => (sum[b] > sum[a] ? b : a), 'none');
+}
+
+function drawCalls({ pieces }, minute) {
+  const { stops, times } = current();
+  const { board, exit } = trip;
+  let before = '';
+  $('calls').replaceChildren(...stops.map(([name], i) => {
+    const riding = i >= board && i < exit;
+    const side = riding ? sunnySide(pieces, i - board) : '';
+    const item = document.createElement('li');
+    const time = document.createElement('time');
+    const rail = document.createElement('span');
+    const stop = document.createElement('strong');
+    const note = document.createElement('small');
+    item.className = i < board || i > exit ? 'off' : `sun-${side}`;
+    if (i === board || i === exit) item.classList.add('end');
+    time.textContent = clockText((minute + times[i] - times[board] + 1440) % 1440);
+    rail.className = 'rail';
+    stop.textContent = name;
+    if (i === exit) note.textContent = 'Get off';
+    else if (riding && side !== before) note.textContent = side === 'none' ? 'Shade on both' : `Sun on ${side}`;
+    before = side;
+    item.append(time, rail, stop, note);
+    return item;
+  }));
 }
 
 function busPicture({ sit, sunAngle }, sunny) {
@@ -325,12 +365,15 @@ function listen() {
     drawAnswer();
   });
   $('now').addEventListener('click', refreshNow);
-  $('more').addEventListener('click', () => $('details').showModal());
-  // A tap outside the panel lands on the dialog itself.
-  $('details').addEventListener('click', (e) => e.target === $('details') && $('details').close());
-  const follow = () => live && !document.hidden && refreshNow();
-  setInterval(follow, 60000);
-  document.addEventListener('visibilitychange', follow);
+  $('more').addEventListener('click', () => $('route').scrollIntoView());
+  new ResizeObserver(drawAnswer).observe($('map'));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAnswer);
+  document.fonts?.ready.then(drawAnswer);
+  setInterval(() => live && !document.hidden && refreshNow(), 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (live || Date.now() - hiddenAt > BACK_TO_NOW) refreshNow();
+  });
 }
 
 function refreshNow() {
@@ -357,12 +400,13 @@ async function load(name) {
 try {
   const [stops, routes, legs] = await Promise.all(['stops', 'routes', 'legs'].map(load));
   buses = groupByNumber(stops, routes, legs);
+  roads = allRoads(stops, legs);
   const saved = savedTrip();
   recent = (saved.recent ?? []).filter((number) => buses.has(number));
   $('skip').checked = Boolean(saved.skip);
   setNow();
-  listen();
   chooseBus(saved.number, saved);
+  listen();
 } catch (error) {
   console.error(error);
   $('title').textContent = 'Routes did not load';

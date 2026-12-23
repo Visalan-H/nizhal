@@ -14,6 +14,7 @@ It is a static site. No build step, no server, no API keys.
 
 - `sun.js` finds the sun's position and compares it with the direction of the road, piece by piece.
 - `routes.js` looks up buses, directions and return trips.
+- `map.js` draws the route map. Its background is the roads that all MTC buses use, so it needs no map service.
 - `app.js` draws the page.
 - `scripts/build_data.py` turns the source feed into `data/*.json`.
 

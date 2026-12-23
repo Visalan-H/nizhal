@@ -59,7 +59,7 @@ export function rideShade(stops, times, legs, start) {
           minutes[side] += length;
         }
       }
-      pieces.push({ length, side });
+      pieces.push({ hop: i, length, side });
     }
   });
 

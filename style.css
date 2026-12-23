@@ -14,6 +14,8 @@
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 body { margin: 0; -webkit-text-size-adjust: 100%; background: var(--bg); color: var(--ink); font: 17px/1.45 'Anek Latin', system-ui, sans-serif; overflow-x: clip; }
@@ -108,17 +110,35 @@ output { display: block; font-size: 25px; font-weight: 750; color: var(--ink); w
 .stops .pick { border: 1.5px solid var(--rule); padding: 5px 12px; }
 .stops strong { font-size: 16px; font-stretch: 92%; }
 
-dialog { width: min(520px, 100%); max-width: none; max-height: 86dvh; margin: auto auto 0; padding: 20px 18px; border: 0; border-radius: 16px 16px 0 0; background: var(--box); color: var(--ink); font-size: 16px; overflow-y: auto; }
-dialog::backdrop { background: #000a; }
-dialog p { margin-top: 10px; }
-dialog button { width: 100%; margin-top: 16px; background: var(--shade); border-color: var(--shade); color: #fff; }
-h3 { font-size: 21px; line-height: 1.2; }
-.ends { display: flex; justify-content: space-between; gap: 20px; margin: 12px 0 6px 3.2em; font-size: 14px; color: var(--soft); line-height: 1.2; }
-.ends span:last-child { text-align: right; }
-.track { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); align-items: center; font-size: 15px; }
-.track + .track { margin-top: 4px; }
-.track div { display: flex; height: 24px; background: var(--shade); overflow: hidden; }
-.track i[data-sun] { background: var(--sun); }
+#more svg { width: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Below the first screen: the map, then every stop. */
+.route { border-top: 1.5px solid light-dark(#d9e2ea, #25394a); padding: 20px 16px 8px; display: grid; gap: 24px; }
+h3 { font-size: 22px; line-height: 1.15; font-weight: 750; margin-bottom: 10px; }
+#map { display: block; width: calc(100% + 32px); margin-inline: -16px; height: min(68vh, 500px); background: light-dark(#eaf0f4, #12222f); border: 0 solid light-dark(#cdd9e1, #26394a); }
+.key { margin-top: 10px; font-size: 15px; color: var(--soft); }
+.key span { padding: 1px 6px; border-radius: 4px; }
+.sunny { background: var(--sun); color: var(--on-sun); }
+.shady { background: var(--shade); color: #fff; }
+
+#calls { list-style: none; margin: 0; padding: 0; }
+#calls li { display: grid; grid-template-columns: 5.1em 22px minmax(0, 1fr) auto; gap: 10px; min-height: 40px; line-height: 1.2; }
+#calls time { font-size: 15px; color: var(--soft); text-align: right; }
+#calls .rail { position: relative; }
+#calls .rail::before { content: ''; position: absolute; left: 5px; top: 8px; height: 100%; width: 0; border-inline: 6px solid var(--shade); }
+#calls .rail::after { content: ''; position: absolute; left: 6px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #0f2233; }
+#calls .sun-left .rail::before { border-left-color: var(--sun); }
+#calls .sun-right .rail::before { border-right-color: var(--sun); }
+#calls li:last-child .rail::before { display: none; }
+#calls .off { color: var(--soft); }
+#calls .off .rail::before { width: 4px; left: 9px; border: 0; background: var(--rule); opacity: 0.5; }
+#calls .end strong { font-weight: 750; }
+#calls .end .rail::after { background: #c4162a; }
+#calls strong { font-weight: 450; padding-bottom: 12px; }
+#calls small { font-size: 14px; color: var(--soft); }
+
+footer { padding: 14px 16px 28px; font-size: 14px; color: var(--soft); display: grid; gap: 6px; max-width: 80ch; }
+footer a { color: inherit; }
 
 @media (max-height: 600px) and (max-width: 639px) {
   main { grid-template-rows: auto minmax(0, 1fr) auto; min-height: 400px; }
@@ -153,5 +173,8 @@ h3 { font-size: 21px; line-height: 1.2; }
   .right { right: 28px; }
   label.chip { left: 24px; bottom: 24px; max-width: none; }
   #more { right: 24px; bottom: 24px; }
-  dialog { margin: auto; border-radius: 16px; }
+  .route { grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr); padding: 36px 28px 20px; gap: 40px; }
+  .road { position: sticky; top: 24px; align-self: start; }
+  #map { width: 100%; margin: 0; height: min(76vh, 720px); border-radius: 10px; }
+  footer { padding-inline: 28px; }
 }

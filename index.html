@@ -39,7 +39,7 @@
       <p class="side left"><b>Left</b><span id="left"></span></p>
       <p class="side right"><b>Right</b><span id="right"></span></p>
       <label class="chip"><input id="skip" type="checkbox"> <span>Skip ladies' seats</span></label>
-      <button class="chip" id="more" type="button">Details</button>
+      <button class="chip" id="more" type="button">Route map <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>
     </div>
   </section>
 
@@ -63,16 +63,22 @@
   </section>
 </main>
 
-<dialog id="details" aria-labelledby="details-title">
-  <h3 id="details-title">Sun along the way</h3>
-  <p class="ends"><span id="from"></span><span id="to"></span></p>
-  <div id="strip"></div>
-  <p>Yellow means sun on that side. Left and right are as you face the front of the bus.</p>
-  <p>Ladies' seats are often on the left. If you can't use them, turn on "Skip ladies' seats".</p>
+<section class="route" id="route" aria-labelledby="route-title">
+  <div class="road">
+    <h3 id="route-title"></h3>
+    <canvas id="map" role="img" aria-label="Map of the route. The list of stops below has the same facts."></canvas>
+    <p class="key">The line has two stripes, one for each side of the bus. <span class="sunny">Yellow is sun</span>, <span class="shady">blue is shade</span>. North is up.</p>
+  </div>
+  <div class="calls">
+    <h3>Stops and sun</h3>
+    <ol id="calls"></ol>
+  </div>
+</section>
+<footer>
+  <p>Left and right are as you face the front of the bus. Ladies' seats are often on the left.</p>
   <p>The answer assumes a clear sky. It ignores shade from buildings and trees.</p>
   <p>Routes and timings: <a href="https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one">Reclaim Chennai</a>, from the Chennai One app, October and November 2026, under ODbL. Routes may have changed since. Not an MTC website.</p>
-  <form method="dialog"><button>Close</button></form>
-</dialog>
+</footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>
