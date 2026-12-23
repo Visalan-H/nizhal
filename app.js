@@ -19,6 +19,14 @@ const current = () => directions()[trip.direction];
 const chennaiNow = () => new Date(Date.now() + 5.5 * 3600000).toISOString();
 const startOf = (minute) => new Date(Date.parse(`${$('date').value}T00:00:00+05:30`) + minute * 60000);
 
+const shortName = (stop) => stop.replace(/ Bus (Terminus|Terminal)$/i, ' B.T.').replace(/ Bus Stand$/i, ' B.S.');
+
+function dateText() {
+  const today = chennaiNow().slice(0, 10);
+  if ($('date').value === today) return 'Today';
+  return new Date(`${$('date').value}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
 function clockText(minute) {
   const hour = Math.floor(minute / 60);
   return `${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`;
@@ -78,12 +86,15 @@ function drawTrip() {
   const { stops } = current();
   const options = stops.map((s, i) => new Option(s[0], i));
   drawDirections();
-  $('destination').textContent = stops.at(-1)[0];
-  $('origin').textContent = `from ${stops[0][0]}`;
+  $('direction-text').textContent = shortName(stops.at(-1)[0]);
   $('board').replaceChildren(...options.slice(0, -1));
   $('exit').replaceChildren(...stops.map((s, i) => new Option(s[0], i)).slice(trip.board + 1));
   $('board').value = trip.board;
   $('exit').value = trip.exit;
+  $('board-text').textContent = shortName(stops[trip.board][0]);
+  $('exit-text').textContent = shortName(stops[trip.exit][0]);
+  $('from').textContent = stops[trip.board][0];
+  $('to').textContent = stops[trip.exit][0];
   save();
   drawDay();
   drawAnswer();
@@ -112,7 +123,7 @@ function verdict({ sit, minutes }) {
       : ['Either side', 'Both sides get about the same sun.'];
   }
   if (sit === 'left' && $('skip').checked) {
-    return ['Right, aisle seat', "The shade is in the ladies' seats. If you stand, keep to the left."];
+    return ['Right, aisle seat', "Shade is on the ladies' side. Or stand left."];
   }
   const other = sit === 'left' ? 'right' : 'left';
   return [`Sit ${sit}`, `${Math.round(minutes[sit])} min of sun instead of ${Math.round(minutes[other])}.`];
@@ -131,6 +142,7 @@ function drawAnswer() {
   const [title, reason] = verdict(result);
   $('clock').textContent = clockText(minute);
   $('time').setAttribute('aria-valuetext', `${clockText(minute)}, ${title}`);
+  $('date-text').textContent = dateText();
   $('now').setAttribute('aria-pressed', String(live));
   $('answer').dataset.sun = sunny;
   // Same words must not be written again, or screen readers repeat them.
@@ -201,9 +213,16 @@ function openMatches(found, heading) {
   $('number').setAttribute('aria-expanded', String(found.length > 0));
 }
 
+function showNote(text) {
+  const note = document.createElement('p');
+  note.setAttribute('role', 'status');
+  note.textContent = text;
+  $('matches').replaceChildren(note);
+  $('matches').hidden = false;
+}
+
 function closeMatches() {
   $('matches').hidden = true;
-  $('unknown').hidden = true;
   $('number').setAttribute('aria-expanded', 'false');
   $('number').removeAttribute('aria-activedescendant');
 }
@@ -217,8 +236,7 @@ function onType() {
   fitNumber();
   const found = findBuses(buses, typed);
   openMatches(found);
-  $('unknown').hidden = found.length > 0 || !typed;
-  $('unknown').textContent = `No timetable for bus ${typed}. Check the number on the board.`;
+  if (typed && !found.length) showNote(`No timetable for bus ${typed}. Check the number on the board.`);
 }
 
 const rows = () => [...$('matches').querySelectorAll('[role=option]')];
@@ -288,6 +306,7 @@ function listen() {
     drawTrip();
   });
   $('swap').addEventListener('click', () => {
+    $('swap').classList.toggle('turned');
     trip = { ...trip, ...returnTrip(directions(), trip) };
     drawTrip();
   });
@@ -306,6 +325,9 @@ function listen() {
     drawAnswer();
   });
   $('now').addEventListener('click', refreshNow);
+  $('more').addEventListener('click', () => $('details').showModal());
+  // A tap outside the panel lands on the dialog itself.
+  $('details').addEventListener('click', (e) => e.target === $('details') && $('details').close());
   const follow = () => live && !document.hidden && refreshNow();
   setInterval(follow, 60000);
   document.addEventListener('visibilitychange', follow);

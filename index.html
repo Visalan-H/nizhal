@@ -10,26 +10,23 @@
 </head>
 <body>
 <main>
-  <section class="board" aria-label="Your bus">
-    <h1><span lang="ta">நிழல்</span> Nizhal</h1>
-    <div class="sign">
-      <div class="number">
-        <label for="number">Bus number</label>
-        <input id="number" role="combobox" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
-          autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
-      </div>
-      <div class="towards">
-        <label for="direction">Towards</label>
-        <strong id="destination"></strong>
-        <small id="origin"></small>
-        <select id="direction"></select>
-      </div>
-      <button id="swap" type="button" aria-label="Show the return trip">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M3.5 9.5 8 5l4.500 4.500M16 4v15M11.500 14.500 16 19l4.500-4.500"/></svg>
-      </button>
-      <div id="matches" hidden></div>
+  <h1><span lang="ta">நிழல்</span> Nizhal <small>The shady side of your MTC bus</small></h1>
+
+  <section class="sign" aria-label="Your bus">
+    <div class="number">
+      <label for="number">Bus number</label>
+      <input id="number" role="combobox" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
+        placeholder="29C" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
     </div>
-    <p id="unknown" class="hint" role="status" hidden></p>
+    <div class="pick towards">
+      <label for="direction">Towards</label>
+      <strong id="direction-text"></strong>
+      <select id="direction"></select>
+    </div>
+    <button id="swap" type="button" aria-label="Show the return trip">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M3.5 9.5 8 5l4.5 4.5M16 4v15M11.5 14.5 16 19l4.5-4.5"/></svg>
+    </button>
+    <div id="matches" hidden></div>
   </section>
 
   <section class="answer" id="answer" aria-label="Where to sit">
@@ -38,35 +35,44 @@
       <p id="reason"></p>
     </div>
     <div class="view">
-      <p class="side left"><b>Left</b><span id="left"></span></p>
       <svg id="bus" viewBox="20 0 280 410" role="img" aria-label="Bus seen from above, with the sunny seats marked"></svg>
+      <p class="side left"><b>Left</b><span id="left"></span></p>
       <p class="side right"><b>Right</b><span id="right"></span></p>
+      <label class="chip"><input id="skip" type="checkbox"> <span>Skip ladies' seats</span></label>
+      <button class="chip" id="more" type="button">Details</button>
     </div>
   </section>
 
-  <section class="time" aria-label="Time">
+  <section class="controls" aria-label="Time and stops">
     <div class="clock">
       <label for="time">Get on at <output id="clock" for="time"></output></label>
       <button id="now" type="button">Now</button>
-      <input id="date" type="date" aria-label="Date">
+      <div class="pick day">
+        <strong id="date-text"></strong>
+        <input id="date" type="date" aria-label="Date">
+      </div>
     </div>
-    <input id="time" type="range" min="240" max="1435" step="5">
-    <div id="day" aria-hidden="true"></div>
-    <p class="note">Shady side through the day. Drag to change the time.</p>
-  </section>
-
-  <section class="stops" aria-label="Your stops">
-    <div class="stop"><label for="board">Get on</label><select id="board"></select></div>
-    <div class="stop"><label for="exit">Get off</label><select id="exit"></select></div>
-    <h3>Sun along the way</h3>
-    <div id="strip"></div>
-    <label class="check"><input id="skip" type="checkbox"> <span>Left is ladies' seats, I can't sit there</span></label>
+    <div class="slider">
+      <div id="day" aria-hidden="true"></div>
+      <input id="time" type="range" min="240" max="1435" step="5">
+    </div>
+    <div class="stops">
+      <div class="pick"><label for="board">Get on</label><strong id="board-text"></strong><select id="board"></select></div>
+      <div class="pick"><label for="exit">Get off</label><strong id="exit-text"></strong><select id="exit"></select></div>
+    </div>
   </section>
 </main>
-<footer>
-  <p>Left and right are as you face the driver's direction. The answer assumes a clear sky and ignores shade from buildings and trees.</p>
+
+<dialog id="details" aria-labelledby="details-title">
+  <h3 id="details-title">Sun along the way</h3>
+  <p class="ends"><span id="from"></span><span id="to"></span></p>
+  <div id="strip"></div>
+  <p>Yellow means sun on that side. Left and right are as you face the front of the bus.</p>
+  <p>Ladies' seats are often on the left. If you can't use them, turn on "Skip ladies' seats".</p>
+  <p>The answer assumes a clear sky. It ignores shade from buildings and trees.</p>
   <p>Routes and timings: <a href="https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one">Reclaim Chennai</a>, from the Chennai One app, October and November 2026, under ODbL. Routes may have changed since. Not an MTC website.</p>
-</footer>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
