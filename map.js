@@ -153,7 +153,7 @@ export function drawMap(canvas, { stops, legs, roads, board, exit, pieces, azimu
     for (let i = board + step; i < exit; i += step) if (!between.includes(i)) between.push(i);
     if (step === 2) break;
   }
-  const order = [board, exit].map((index) => ({ index, strong: true })).concat(between.map((index) => ({ index })));
+  const order = [board, exit].map((index) => ({ index, strong: true })).concat(between.slice(0, 3).map((index) => ({ index })));
   drawLabels(ctx, stops, places, order, colours, width, height);
 
   if (azimuth === null) return;

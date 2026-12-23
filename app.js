@@ -107,27 +107,23 @@ function drawTrip() {
   $('exit').value = trip.exit;
   $('board-text').textContent = shortName(stops[trip.board][0]);
   $('exit-text').textContent = shortName(stops[trip.exit][0]);
-  $('route-title').textContent = `${trip.number} to ${shortName(stops.at(-1)[0])}`;
   const minutes = times[trip.exit] - times[trip.board];
-  $('summary').textContent = `${trip.exit - trip.board + 1} stops · ${minutes} min${estimated ? ' · Estimated route' : ''}`;
+  $('route-title').textContent = `${estimated ? 'About ' : ''}${minutes} min to ${shortName(stops[trip.exit][0])}`;
+  $('calls-title').textContent = `All ${stops.length} stops`;
   save();
-  drawDay();
   drawAnswer();
 }
 
-function drawDay() {
-  const spans = [];
-  const { min, max } = $('time');
-  for (let minute = Number(min); minute < Number(max); minute += 15) {
-    const { sit } = ride(minute);
-    if (spans.at(-1)?.sit === sit) spans.at(-1).size++;
-    else spans.push({ sit, size: 1 });
+// The closed options still show whatever differs from a full trip today.
+function drawOptions() {
+  const { stops } = current();
+  const changes = [];
+  if (trip.board > 0 || trip.exit < stops.length - 1) {
+    changes.push(`${shortName(stops[trip.board][0])} to ${shortName(stops[trip.exit][0])}`);
   }
-  const words = { left: 'Left', right: 'Right', either: 'Any', dark: 'Dark' };
-  const total = spans.reduce((sum, s) => sum + s.size, 0);
-  $('day').innerHTML = spans
-    .map((s) => `<span class="on-${s.sit}" style="flex:${s.size} 0 0">${s.size / total > 0.11 ? words[s.sit] : ''}</span>`)
-    .join('');
+  if (dateText() !== 'Today') changes.push(dateText());
+  if ($('skip').checked) changes.push("no ladies' seats");
+  $('options-text').textContent = changes.join(', ') || 'Change stops or day';
 }
 
 function verdict({ sit, minutes }) {
@@ -141,13 +137,8 @@ function verdict({ sit, minutes }) {
     return ['Right aisle seat', "The left is shadier but may be reserved."];
   }
   const other = sit === 'left' ? 'right' : 'left';
-  const saved = Math.round(minutes[other]) - Math.round(minutes[sit]);
-  return [`Sit on the ${sit}`, saved > 0 ? `About ${saved} min less sun on this trip.` : 'The sunlight is weaker on this side.'];
-}
-
-function sideNote({ sit, minutes }, side) {
-  if (sit === 'dark') return 'No sun';
-  return `${Math.round(minutes[side])} min sun`;
+  const [less, more] = [Math.round(minutes[sit]), Math.round(minutes[other])];
+  return [`Sit on the ${sit}`, more > less ? `${less} min of sun instead of ${more}.` : 'The sunlight is weaker on this side.'];
 }
 
 function drawAnswer() {
@@ -158,15 +149,13 @@ function drawAnswer() {
   $('clock').textContent = clockText(minute);
   $('time').setAttribute('aria-valuetext', `${clockText(minute)}, ${title}`);
   $('date-text').textContent = dateText();
-  $('now').setAttribute('aria-pressed', String(live));
+  $('now').hidden = live;
+  drawOptions();
   // Same words must not be written again, or screen readers repeat them.
   if ($('title').textContent !== title) $('title').textContent = title;
   if ($('reason').textContent !== reason) $('reason').textContent = reason;
-  $('left').textContent = sideNote(result, 'left');
-  $('right').textContent = sideNote(result, 'right');
   $('answer').dataset.sunny = sunny;
   $('bus').setAttribute('aria-label', sunny ? `Bus facing up. More intense sun on the ${sunny}.` : 'Bus facing up. Both sides are similar.');
-  shineFrom(result);
   drawCalls(result, minute);
   drawRoute(result, minute);
 }
@@ -210,15 +199,6 @@ function drawCalls({ pieces }, minute) {
   }));
 }
 
-// Puts the light where the sun is, as seen from the bus. The front of the bus points up.
-function shineFrom({ sit, sunAngle }) {
-  const turn = (sunAngle * Math.PI) / 180;
-  const reach = 52 / Math.max(Math.abs(Math.sin(turn)), Math.abs(Math.cos(turn)));
-  $('answer').dataset.light = sit === 'dark' ? 'off' : 'on';
-  $('answer').style.setProperty('--sun-x', `${50 + reach * Math.sin(turn)}%`);
-  $('answer').style.setProperty('--sun-y', `${50 - reach * Math.cos(turn)}%`);
-}
-
 function busPicture() {
   const seat = (x, y, side) =>
     `<rect class="seat ${side}" x="${x}" y="${y}" width="19" height="17" rx="5"/>`;
@@ -233,8 +213,6 @@ function busPicture() {
     <path class="mirror" d="M103 80L90 74V88M217 80L230 74V88"/>
     <path class="body" d="M102 76Q102 64 114 63Q160 57 206 63Q218 64 218 76V342Q218 348 212 348H108Q102 348 102 342Z"/>
     <path class="glass" d="M110 74Q160 64 210 74V86Q160 78 110 86Z"/>
-    <path class="lights" d="M112 69l10-1m76 0 10 1"/>
-    <path class="rear" d="M111 341h9m80 0h9"/>
     <circle class="wheel" cx="190" cy="100" r="7"/>
     <path class="door" d="M102 117V132M102 267V282"/>
     ${seats.join('')}`;
@@ -380,11 +358,12 @@ function listen() {
   $('date').addEventListener('change', () => {
     if (!$('date').value) $('date').value = chennaiNow().slice(0, 10);
     live = false;
-    drawDay();
     drawAnswer();
   });
-  $('now').addEventListener('click', refreshNow);
-  $('more').addEventListener('click', () => $('route').scrollIntoView());
+  $('now').addEventListener('click', () => {
+    refreshNow();
+    $('time').focus();
+  });
   const redrawMap = () => {
     const minute = Number($('time').value);
     drawRoute(ride(minute), minute);
@@ -400,9 +379,7 @@ function listen() {
 }
 
 function refreshNow() {
-  const day = $('date').value;
   setNow();
-  if (day !== $('date').value) drawDay();
   drawAnswer();
 }
 

@@ -34,8 +34,6 @@ export function rideShade(stops, times, legs, start) {
   const pieces = [];
   const total = { left: 0, right: 0, day: 0, all: 0 };
   const minutes = { left: 0, right: 0 };
-  let x = 0;
-  let y = 0;
 
   legs.forEach((leg, i) => {
     const hop = times[i + 1] - times[i];
@@ -52,8 +50,6 @@ export function rideShade(stops, times, legs, start) {
         const light = flat * Math.sin(angle);
         total.day += length;
         total[light > 0 ? 'right' : 'left'] += Math.abs(light) * length;
-        x += light * length;
-        y += flat * Math.cos(angle) * length;
         if (Math.abs(light) > NOTICEABLE) {
           side = light > 0 ? 'right' : 'left';
           minutes[side] += length;
@@ -67,5 +63,5 @@ export function rideShade(stops, times, legs, start) {
   let sit = gap > 0 ? 'left' : 'right';
   if (Math.abs(gap) < SAME) sit = 'either';
   if (!total.day) sit = 'dark';
-  return { sit, minutes, total: total.all, pieces, sunAngle: wrap(Math.atan2(x, y) / RAD) };
+  return { sit, minutes, total: total.all, pieces };
 }
