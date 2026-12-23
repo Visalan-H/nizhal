@@ -10,60 +10,57 @@
 </head>
 <body>
 <main>
-  <section class="trip" aria-label="Your trip">
+  <section class="board" aria-label="Your bus">
     <h1><span lang="ta">நிழல்</span> Nizhal</h1>
-    <p class="lead">Find the shady side of your MTC bus.</p>
-
-    <div class="field number">
-      <label for="number">Bus number</label>
-      <input id="number" role="combobox" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
-        autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
-      <ul id="matches" role="listbox" aria-label="Matching buses" hidden></ul>
-      <p id="unknown" class="hint" role="status" hidden></p>
-    </div>
-
-    <div class="field">
-      <label for="direction">Direction</label>
-      <div class="row">
+    <div class="sign">
+      <div class="number">
+        <label for="number">Bus number</label>
+        <input id="number" role="combobox" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
+          autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
+      </div>
+      <div class="towards">
+        <label for="direction">Towards</label>
+        <strong id="destination"></strong>
+        <small id="origin"></small>
         <select id="direction"></select>
-        <button id="swap" type="button">Return trip</button>
       </div>
+      <button id="swap" type="button" aria-label="Show the return trip">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M3.5 9.5 8 5l4.500 4.500M16 4v15M11.500 14.500 16 19l4.500-4.500"/></svg>
+      </button>
+      <div id="matches" hidden></div>
     </div>
-
-    <div class="pair">
-      <div class="field"><label for="board">Get on at</label><select id="board"></select></div>
-      <div class="field"><label for="exit">Get off at</label><select id="exit"></select></div>
-    </div>
-
-    <div class="field">
-      <label for="when">Bus leaves your stop at</label>
-      <input id="when" type="datetime-local">
-      <div class="presets">
-        <button type="button" data-time="now">Now</button>
-        <button type="button" data-time="08:00">8 am</button>
-        <button type="button" data-time="13:00">1 pm</button>
-        <button type="button" data-time="17:00">5 pm</button>
-      </div>
-    </div>
-
-    <label class="check"><input id="skip" type="checkbox"> <span>Left side is ladies' seats, and I can't use them</span></label>
+    <p id="unknown" class="hint" role="status" hidden></p>
   </section>
 
-  <section class="answer" id="answer" data-sit="wait">
+  <section class="answer" id="answer" aria-label="Where to sit">
     <div class="verdict" role="status">
       <h2 id="title">Loading routes</h2>
       <p id="reason"></p>
     </div>
     <div class="view">
       <p class="side left"><b>Left</b><span id="left"></span></p>
-      <svg id="bus" viewBox="0 -15 320 440" role="img" aria-label="Bus seen from above, with the sunny seats marked"></svg>
+      <svg id="bus" viewBox="20 0 280 410" role="img" aria-label="Bus seen from above, with the sunny seats marked"></svg>
       <p class="side right"><b>Right</b><span id="right"></span></p>
     </div>
-    <div class="line">
-      <h3>Sun along the way</h3>
-      <div id="strip"></div>
-      <p class="ends"><span id="from"></span><span id="to"></span></p>
+  </section>
+
+  <section class="time" aria-label="Time">
+    <div class="clock">
+      <label for="time">Get on at <output id="clock" for="time"></output></label>
+      <button id="now" type="button">Now</button>
+      <input id="date" type="date" aria-label="Date">
     </div>
+    <input id="time" type="range" min="240" max="1435" step="5">
+    <div id="day" aria-hidden="true"></div>
+    <p class="note">Shady side through the day. Drag to change the time.</p>
+  </section>
+
+  <section class="stops" aria-label="Your stops">
+    <div class="stop"><label for="board">Get on</label><select id="board"></select></div>
+    <div class="stop"><label for="exit">Get off</label><select id="exit"></select></div>
+    <h3>Sun along the way</h3>
+    <div id="strip"></div>
+    <label class="check"><input id="skip" type="checkbox"> <span>Left is ladies' seats, I can't sit there</span></label>
   </section>
 </main>
 <footer>

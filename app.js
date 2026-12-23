@@ -4,19 +4,37 @@ import { rideShade } from './sun.js';
 const $ = (id) => document.getElementById(id);
 const SAVED = 'nizhal-trip-2';
 const FIRST_VISIT = { number: '29C' };
+const RECENT_LIMIT = 5;
 
 let buses = new Map();
 let trip = { number: '', direction: 0, board: 0, exit: 0 };
+let recent = [];
+let live = true; // Follows the clock until the time or date is changed.
 let active = -1;
 
 const directions = () => buses.get(trip.number) ?? [];
-const minutes = (n) => `${Math.round(n)} min`;
+const current = () => directions()[trip.direction];
 
 // Chennai time, whatever zone the phone is in.
-const chennaiNow = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 16);
+const chennaiNow = () => new Date(Date.now() + 5.5 * 3600000).toISOString();
+const startOf = (minute) => new Date(Date.parse(`${$('date').value}T00:00:00+05:30`) + minute * 60000);
 
-function options(select, labels, offset = 0) {
-  select.replaceChildren(...labels.map((label, i) => new Option(label, i + offset)));
+function clockText(minute) {
+  const hour = Math.floor(minute / 60);
+  return `${hour % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`;
+}
+
+function setNow() {
+  const now = chennaiNow();
+  live = true;
+  $('date').value = now.slice(0, 10);
+  $('time').value = Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16));
+}
+
+function ride(minute) {
+  const { stops, times, legs } = current();
+  const { board, exit } = trip;
+  return rideShade(stops.slice(board, exit + 1), times.slice(board, exit + 1), legs.slice(board, exit), startOf(minute));
 }
 
 function chooseBus(number, saved = {}) {
@@ -25,79 +43,104 @@ function chooseBus(number, saved = {}) {
   trip = { number, direction, board: 0, exit: list[direction].stops.length - 1 };
   const known = saved.direction === direction && saved.board < saved.exit && saved.exit <= trip.exit;
   if (known) Object.assign(trip, { board: saved.board, exit: saved.exit });
+  recent = [number, ...recent.filter((n) => n !== number)].slice(0, RECENT_LIMIT);
   $('number').value = number;
+  fitNumber();
   closeMatches();
-  draw();
+  drawTrip();
 }
 
-function directionLabels() {
-  const names = directions().map((d) => `${d.stops[0][0]} to ${d.stops.at(-1)[0]}`);
-  return names.map((name, i) => {
-    const repeated = names.filter((n) => n === name).length > 1;
-    const { stops, trips } = directions()[i];
+function save() {
+  try {
+    localStorage.setItem(SAVED, JSON.stringify({ ...trip, recent, skip: $('skip').checked }));
+  } catch {}
+}
+
+function drawDirections() {
+  const list = directions();
+  const main = document.createElement('optgroup');
+  const short = document.createElement('optgroup');
+  main.label = 'Main route';
+  short.label = 'Fewer buses';
+  const names = list.map((d) => `${d.stops[0][0]} to ${d.stops.at(-1)[0]}`);
+  list.forEach(({ stops, trips }, i) => {
+    const repeated = names.filter((n) => n === names[i]).length > 1;
     const via = repeated ? `, via ${stops[stops.length >> 1][0]}` : '';
-    return `${name}${via}${trips ? ` (${trips} a day)` : ''}`;
+    const count = trips ? ` (${trips} a day)` : '';
+    (trips >= list[0].trips / 2 ? main : short).append(new Option(`${names[i]}${via}${count}`, i));
   });
+  $('direction').replaceChildren(...[main, short].filter((group) => group.children.length));
+  $('direction').value = trip.direction;
 }
 
-function drawControls() {
-  const names = directions()[trip.direction].stops.map((s) => s[0]);
-  options($('direction'), directionLabels());
-  options($('board'), names.slice(0, -1));
-  options($('exit'), names.slice(trip.board + 1), trip.board + 1);
-  $('direction').value = trip.direction;
+// Draws everything that depends on the bus, the stops or the date.
+function drawTrip() {
+  const { stops } = current();
+  const options = stops.map((s, i) => new Option(s[0], i));
+  drawDirections();
+  $('destination').textContent = stops.at(-1)[0];
+  $('origin').textContent = `from ${stops[0][0]}`;
+  $('board').replaceChildren(...options.slice(0, -1));
+  $('exit').replaceChildren(...stops.map((s, i) => new Option(s[0], i)).slice(trip.board + 1));
   $('board').value = trip.board;
   $('exit').value = trip.exit;
+  save();
+  drawDay();
+  drawAnswer();
 }
 
-function draw() {
-  drawControls();
-  try {
-    localStorage.setItem(SAVED, JSON.stringify({ ...trip, skip: $('skip').checked }));
-  } catch {}
-  const start = new Date(`${$('when').value}:00+05:30`);
-  if (Number.isNaN(start.getTime())) {
-    $('answer').dataset.sun = '';
-    $('title').textContent = 'Pick a time';
-    $('reason').textContent = 'The sun moves, so the answer needs a date and a time.';
-    return;
+function drawDay() {
+  const spans = [];
+  const { min, max } = $('time');
+  for (let minute = Number(min); minute < Number(max); minute += 15) {
+    const { sit } = ride(minute);
+    if (spans.at(-1)?.sit === sit) spans.at(-1).size++;
+    else spans.push({ sit, size: 1 });
   }
-  const { stops, times, legs } = directions()[trip.direction];
-  const range = [trip.board, trip.exit + 1];
-  const road = legs.slice(trip.board, trip.exit);
-  const ride = rideShade(stops.slice(...range), times.slice(...range), road, start);
-  drawAnswer(ride);
-  $('from').textContent = stops[trip.board][0];
-  $('to').textContent = stops[trip.exit][0];
+  const words = { left: 'Left', right: 'Right', either: 'Any', dark: 'Dark' };
+  const total = spans.reduce((sum, s) => sum + s.size, 0);
+  $('day').innerHTML = spans
+    .map((s) => `<span class="on-${s.sit}" style="flex:${s.size} 0 0">${s.size / total > 0.11 ? words[s.sit] : ''}</span>`)
+    .join('');
 }
 
-function verdict({ sit, minutes: sun, total }) {
+function verdict({ sit, minutes }) {
   if (sit === 'dark') return ['Sit anywhere', 'The sun is down for this whole trip.'];
   if (sit === 'either') {
-    return sun.left + sun.right < 1
-      ? ['Either side', 'The sun is overhead or straight ahead, so no side gets much of it.']
-      : ['Either side', 'Both sides get about the same sun on this trip.'];
+    return minutes.left + minutes.right < 1
+      ? ['Either side', 'The sun is overhead or straight ahead.']
+      : ['Either side', 'Both sides get about the same sun.'];
+  }
+  if (sit === 'left' && $('skip').checked) {
+    return ['Right, aisle seat', "The shade is in the ladies' seats. If you stand, keep to the left."];
   }
   const other = sit === 'left' ? 'right' : 'left';
-  const facts = `Sun hits the ${other} side for ${minutes(sun[other])} of ${minutes(total)}, and the ${sit} side for ${minutes(sun[sit])}.`;
-  if (sit === 'left' && $('skip').checked) {
-    return ['Right, aisle seat', `The shade is on the left. On the right, stay away from the window. If you stand, keep to the left. ${facts}`];
-  }
-  return [`Sit ${sit}`, facts];
+  return [`Sit ${sit}`, `${Math.round(minutes[sit])} min of sun instead of ${Math.round(minutes[other])}.`];
 }
 
-function drawAnswer(ride) {
-  const sunny = { left: 'right', right: 'left' }[ride.sit] ?? '';
-  const [title, reason] = verdict(ride);
+function sideNote({ sit, minutes }, side) {
+  if (sit === 'dark') return 'no sun';
+  if (sit === 'either') return `${Math.round(minutes[side])} min of sun`;
+  return sit === side ? 'shade' : 'sun';
+}
+
+function drawAnswer() {
+  const minute = Number($('time').value);
+  const result = ride(minute);
+  const sunny = { left: 'right', right: 'left' }[result.sit] ?? '';
+  const [title, reason] = verdict(result);
+  $('clock').textContent = clockText(minute);
+  $('time').setAttribute('aria-valuetext', `${clockText(minute)}, ${title}`);
+  $('now').setAttribute('aria-pressed', String(live));
   $('answer').dataset.sun = sunny;
-  $('title').textContent = title;
-  $('reason').textContent = reason;
-  for (const side of ['left', 'right']) {
-    $(side).textContent = ride.sit === 'dark' ? 'no sun' : `${minutes(ride.minutes[side])} of sun`;
-  }
-  $('bus').innerHTML = busPicture(ride, sunny);
+  // Same words must not be written again, or screen readers repeat them.
+  if ($('title').textContent !== title) $('title').textContent = title;
+  if ($('reason').textContent !== reason) $('reason').textContent = reason;
+  $('left').textContent = sideNote(result, 'left');
+  $('right').textContent = sideNote(result, 'right');
+  $('bus').innerHTML = busPicture(result, sunny);
   $('strip').innerHTML = ['left', 'right'].map((side) => {
-    const parts = ride.pieces.map((p) => `<i style="flex:${p.length}"${p.side === side ? ' data-sun' : ''}></i>`).join('');
+    const parts = result.pieces.map((p) => `<i style="flex:${p.length}"${p.side === side ? ' data-sun' : ''}></i>`).join('');
     return `<div class="track"><span>${side === 'left' ? 'Left' : 'Right'}</span><div>${parts}</div></div>`;
   }).join('');
 }
@@ -113,7 +156,7 @@ function busPicture({ sit, sunAngle }, sunny) {
   }
   const turn = (sunAngle * Math.PI) / 180;
   // Slide the sun along a box around the bus, so it never covers the seats.
-  const reach = Math.min(105 / Math.abs(Math.sin(turn)), 182 / Math.abs(Math.cos(turn)));
+  const reach = Math.min(102 / Math.abs(Math.sin(turn)), 168 / Math.abs(Math.cos(turn)));
   const x = 160 + reach * Math.sin(turn);
   const y = 205 - reach * Math.cos(turn);
   const rays = Array.from({ length: 12 }, (_, i) =>
@@ -129,27 +172,33 @@ function busPicture({ sit, sunAngle }, sunny) {
     ${seats.join('')}${sun}`;
 }
 
-function openMatches() {
-  const found = findBuses(buses, $('number').value);
+function matchRow(number) {
+  const row = document.createElement('div');
+  const name = document.createElement('b');
+  const route = document.createElement('span');
+  const { stops } = buses.get(number)[0];
+  row.setAttribute('role', 'option');
+  row.id = `bus-${plain(number)}`;
+  row.dataset.number = number;
+  name.textContent = number;
+  route.textContent = `${stops[0][0]} to ${stops.at(-1)[0]}`;
+  row.append(name, route);
+  return row;
+}
+
+function openMatches(found, heading) {
   active = -1;
-  $('matches').replaceChildren(...found.map((number) => {
-    const item = document.createElement('li');
-    const name = document.createElement('b');
-    const route = document.createElement('span');
-    const { stops } = buses.get(number)[0];
-    item.role = 'option';
-    item.id = `bus-${plain(number)}`;
-    item.dataset.number = number;
-    name.textContent = number;
-    route.textContent = `${stops[0][0]} to ${stops.at(-1)[0]}`;
-    item.append(name, route);
-    return item;
-  }));
+  $('matches').replaceChildren(...found.map(matchRow));
+  $('matches').setAttribute('role', 'listbox');
+  $('matches').setAttribute('aria-label', heading ?? 'Matching buses');
+  if (heading && found.length) {
+    const title = document.createElement('p');
+    title.textContent = heading;
+    $('matches').prepend(title);
+  }
+  $('matches').scrollTop = 0;
   $('matches').hidden = !found.length;
   $('number').setAttribute('aria-expanded', String(found.length > 0));
-  const typed = $('number').value.trim();
-  $('unknown').hidden = found.length > 0 || !typed;
-  $('unknown').textContent = `No timetable for bus ${typed}. Check the number on the board.`;
 }
 
 function closeMatches() {
@@ -159,72 +208,114 @@ function closeMatches() {
   $('number').removeAttribute('aria-activedescendant');
 }
 
+function fitNumber() {
+  $('number').classList.toggle('long', $('number').value.length > 4);
+}
+
+function onType() {
+  const typed = $('number').value.trim();
+  fitNumber();
+  const found = findBuses(buses, typed);
+  openMatches(found);
+  $('unknown').hidden = found.length > 0 || !typed;
+  $('unknown').textContent = `No timetable for bus ${typed}. Check the number on the board.`;
+}
+
+const rows = () => [...$('matches').querySelectorAll('[role=option]')];
+
 function moveActive(step) {
-  const items = [...$('matches').children];
+  const items = rows();
   if (!items.length) return;
-  active = (active + step + items.length) % items.length;
+  active = active < 0 && step < 0 ? items.length - 1 : (active + step + items.length) % items.length;
   items.forEach((item, i) => item.setAttribute('aria-selected', String(i === active)));
   items[active].scrollIntoView({ block: 'nearest' });
   $('number').setAttribute('aria-activedescendant', items[active].id);
 }
 
-function listen() {
-  $('number').addEventListener('input', openMatches);
-  $('number').addEventListener('focus', (e) => e.target.select());
-  $('number').addEventListener('keydown', (e) => {
+function listenToNumber() {
+  const box = $('number');
+  box.addEventListener('input', onType);
+  // An empty box shows the recent buses, ready for a new number.
+  box.addEventListener('focus', () => {
+    box.value = '';
+    fitNumber();
+    openMatches(recent, 'Recent buses');
+  });
+  box.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       moveActive(e.key === 'ArrowDown' ? 1 : -1);
     } else if (e.key === 'Enter') {
-      const item = $('matches').children[Math.max(active, 0)];
-      if (item && !$('matches').hidden) chooseBus(item.dataset.number);
-      e.target.blur();
+      const row = rows()[active] ?? (box.value.trim() ? rows()[0] : null);
+      if (row) chooseBus(row.dataset.number);
+      box.blur();
     } else if (e.key === 'Escape') {
-      e.target.blur();
+      box.value = '';
+      box.blur();
     }
   });
-  $('number').addEventListener('blur', () => {
-    const exact = findBuses(buses, $('number').value, 1)[0];
-    if (exact && exact !== trip.number && plain(exact) === plain($('number').value)) chooseBus(exact);
-    $('number').value = trip.number;
+  box.addEventListener('blur', () => {
+    const exact = findBuses(buses, box.value, 1)[0];
+    if (exact && exact !== trip.number && plain(exact) === plain(box.value)) chooseBus(exact);
+    box.value = trip.number;
+    fitNumber();
     closeMatches();
   });
   // Keeps focus in the box, so blur does not close the list before the click lands.
   $('matches').addEventListener('mousedown', (e) => e.preventDefault());
   $('matches').addEventListener('click', (e) => {
-    const item = e.target.closest('li');
-    if (!item) return;
-    chooseBus(item.dataset.number);
-    $('number').blur();
+    const row = e.target.closest('[role=option]');
+    if (!row) return;
+    chooseBus(row.dataset.number);
+    box.blur();
   });
+}
 
+function listen() {
+  listenToNumber();
   $('direction').addEventListener('change', (e) => {
     const direction = Number(e.target.value);
     trip = { ...trip, direction, board: 0, exit: directions()[direction].stops.length - 1 };
-    draw();
+    drawTrip();
   });
   $('board').addEventListener('change', (e) => {
     trip.board = Number(e.target.value);
-    if (trip.exit <= trip.board) trip.exit = directions()[trip.direction].stops.length - 1;
-    draw();
+    if (trip.exit <= trip.board) trip.exit = current().stops.length - 1;
+    drawTrip();
   });
   $('exit').addEventListener('change', (e) => {
     trip.exit = Number(e.target.value);
-    draw();
+    drawTrip();
   });
   $('swap').addEventListener('click', () => {
     trip = { ...trip, ...returnTrip(directions(), trip) };
-    draw();
+    drawTrip();
   });
-  $('when').addEventListener('change', draw);
-  $('skip').addEventListener('change', draw);
-  document.querySelector('.presets').addEventListener('click', (e) => {
-    const { time } = e.target.dataset;
-    if (!time) return;
-    const day = ($('when').value || chennaiNow()).slice(0, 10);
-    $('when').value = time === 'now' ? chennaiNow() : `${day}T${time}`;
-    draw();
+  $('skip').addEventListener('change', () => {
+    save();
+    drawAnswer();
   });
+  $('time').addEventListener('input', () => {
+    live = false;
+    drawAnswer();
+  });
+  $('date').addEventListener('change', () => {
+    if (!$('date').value) $('date').value = chennaiNow().slice(0, 10);
+    live = false;
+    drawDay();
+    drawAnswer();
+  });
+  $('now').addEventListener('click', refreshNow);
+  const follow = () => live && !document.hidden && refreshNow();
+  setInterval(follow, 60000);
+  document.addEventListener('visibilitychange', follow);
+}
+
+function refreshNow() {
+  const day = $('date').value;
+  setNow();
+  if (day !== $('date').value) drawDay();
+  drawAnswer();
 }
 
 function savedTrip() {
@@ -245,8 +336,9 @@ try {
   const [stops, routes, legs] = await Promise.all(['stops', 'routes', 'legs'].map(load));
   buses = groupByNumber(stops, routes, legs);
   const saved = savedTrip();
-  $('when').value = chennaiNow();
+  recent = (saved.recent ?? []).filter((number) => buses.has(number));
   $('skip').checked = Boolean(saved.skip);
+  setNow();
   listen();
   chooseBus(saved.number, saved);
 } catch (error) {
