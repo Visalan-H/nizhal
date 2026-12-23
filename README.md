@@ -26,7 +26,7 @@ Get the `.txt` files from
     pip install numpy
     python3 scripts/build_data.py <folder> <April 2026 feed folder>
 
-The April feed is `data/mtc-gtfs.zip` or the unified zip in
+The April feed is `data/chennai-unified-gtfs.zip` in
 [ungalsoththu/ChennaiGTFS](https://github.com/ungalsoththu/ChennaiGTFS). It fills a few gaps.
 `scripts/corrections.json` lists known faults in the main feed. `scripts/new_routes.json` lists routes newer than the feed.
 
