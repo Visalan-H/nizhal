@@ -149,13 +149,13 @@ function drawAnswer() {
   $('time').setAttribute('aria-valuetext', `${clockText(minute)}, ${title}`);
   $('date-text').textContent = dateText();
   $('now').setAttribute('aria-pressed', String(live));
-  $('answer').dataset.sun = sunny;
   // Same words must not be written again, or screen readers repeat them.
   if ($('title').textContent !== title) $('title').textContent = title;
   if ($('reason').textContent !== reason) $('reason').textContent = reason;
   $('left').textContent = sideNote(result, 'left');
   $('right').textContent = sideNote(result, 'right');
-  $('bus').innerHTML = busPicture(result, sunny);
+  $('bus').innerHTML = busPicture(sunny);
+  shineFrom(result);
   drawCalls(result, minute);
   drawRoute(result, minute);
 }
@@ -201,31 +201,31 @@ function drawCalls({ pieces }, minute) {
   }));
 }
 
-function busPicture({ sit, sunAngle }, sunny) {
+// Puts the light where the sun is, as seen from the bus. The front of the bus points up.
+function shineFrom({ sit, sunAngle }) {
+  const turn = (sunAngle * Math.PI) / 180;
+  const reach = 52 / Math.max(Math.abs(Math.sin(turn)), Math.abs(Math.cos(turn)));
+  $('answer').dataset.light = sit === 'dark' ? 'off' : 'on';
+  $('answer').style.setProperty('--sun-x', `${50 + reach * Math.sin(turn)}%`);
+  $('answer').style.setProperty('--sun-y', `${50 - reach * Math.cos(turn)}%`);
+}
+
+function busPicture(sunny) {
   const seat = (x, y, side) =>
-    `<rect x="${x}" y="${y}" width="19" height="17" rx="4" fill="${side === sunny ? '#ffd21f' : '#0b5cad'}"/>`;
+    `<rect class="seat${side === sunny ? ' lit' : ''}" x="${x}" y="${y}" width="19" height="17" rx="5"/>`;
   const seats = [];
   for (let y = 116; y < 320; y += 25) {
     // The gaps on the left are the two doors.
     if (y !== 116 && y !== 266) seats.push(seat(113, y, 'left'), seat(134, y, 'left'));
     seats.push(seat(168, y, 'right'), seat(189, y, 'right'));
   }
-  const turn = (sunAngle * Math.PI) / 180;
-  // Slide the sun along a box around the bus, so it never covers the seats.
-  const reach = Math.min(102 / Math.abs(Math.sin(turn)), 168 / Math.abs(Math.cos(turn)));
-  const x = 160 + reach * Math.sin(turn);
-  const y = 205 - reach * Math.cos(turn);
-  const rays = Array.from({ length: 12 }, (_, i) =>
-    `<path d="M0-26V-35" transform="rotate(${i * 30})"/>`).join('');
-  const sun = sit === 'dark' ? '' :
-    `<g transform="translate(${x} ${y})" stroke="#c4162a" stroke-width="4" stroke-linecap="round"><circle r="19" fill="#c4162a"/>${rays}</g>`;
   return `
-    <rect x="101" y="62" width="118" height="286" rx="16" fill="#0f2233"/>
-    <rect x="105" y="66" width="110" height="278" rx="13" fill="#fff"/>
-    <path d="M113 90Q160 66 207 90V76Q205 70 197 70H123Q115 70 113 76Z" fill="#9fc4e4"/>
-    <circle cx="190" cy="101" r="8" fill="none" stroke="#0f2233" stroke-width="3"/>
-    <path d="M103 114V135M103 264V285" stroke="#c4162a" stroke-width="5"/>
-    ${seats.join('')}${sun}`;
+    <path class="mirror" d="M103 80L90 74V88M217 80L230 74V88"/>
+    <path class="body" d="M102 76Q102 64 114 63Q160 57 206 63Q218 64 218 76V342Q218 348 212 348H108Q102 348 102 342Z"/>
+    <path class="glass" d="M110 74Q160 64 210 74V86Q160 78 110 86Z"/>
+    <circle class="wheel" cx="190" cy="100" r="7"/>
+    <path class="door" d="M102 117V132M102 267V282"/>
+    ${seats.join('')}`;
 }
 
 function matchRow(number) {

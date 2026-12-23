@@ -1,8 +1,7 @@
 // Draws a route on a canvas, over the roads that all MTC buses use. North is up.
 
 const RAD = Math.PI / 180;
-const SUN = '#ffd21f';
-const SHADE = '#0b5cad';
+const SUN = '#ffc83d';
 const point = ([, lat, lon]) => [lon * 108450, lat * 110600];
 
 // The road from stop a to stop b as points in metres. Small rounding errors are spread along the way.
@@ -80,7 +79,12 @@ export function drawMap(canvas, { stops, legs, roads, board, exit, pieces, azimu
   const ctx = canvas.getContext('2d');
   ctx.scale(ratio, ratio);
   const style = getComputedStyle(canvas);
-  const colours = { land: style.backgroundColor, ink: style.color, road: style.borderTopColor };
+  const colours = {
+    land: style.backgroundColor,
+    ink: style.color,
+    road: style.borderTopColor,
+    shade: style.outlineColor,
+  };
 
   const lines = legs.map((leg, i) => legLine(stops[i], stops[i + 1], leg));
   const { view, shows } = fit(lines.slice(board, exit).flat(), width, height);
@@ -90,13 +94,13 @@ export function drawMap(canvas, { stops, legs, roads, board, exit, pieces, azimu
   ctx.beginPath();
   for (const line of roads) if (line.some(shows)) trace(ctx, line, view);
   ctx.strokeStyle = colours.road;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
   // The part of the route before you get on and after you get off.
   ctx.beginPath();
   lines.forEach((line, i) => (i < board || i >= exit) && trace(ctx, line, view));
-  ctx.globalAlpha = 0.4;
+  ctx.globalAlpha = 0.3;
   ctx.strokeStyle = colours.ink;
   ctx.lineWidth = 4;
   ctx.stroke();
@@ -105,8 +109,8 @@ export function drawMap(canvas, { stops, legs, roads, board, exit, pieces, azimu
   const ride = lines.slice(board, exit);
   ctx.beginPath();
   ride.forEach((line) => trace(ctx, line, view));
-  ctx.strokeStyle = '#0f2233';
-  ctx.lineWidth = 13;
+  ctx.strokeStyle = colours.land;
+  ctx.lineWidth = 14;
   ctx.stroke();
 
   // One stripe for each side of the bus.
@@ -124,7 +128,7 @@ export function drawMap(canvas, { stops, legs, roads, board, exit, pieces, azimu
         ctx.beginPath();
         ctx.moveTo(ax + ox * sign, ay + oy * sign);
         ctx.lineTo(bx + ox * sign, by + oy * sign);
-        ctx.strokeStyle = side === name ? SUN : SHADE;
+        ctx.strokeStyle = side === name ? SUN : colours.shade;
         ctx.stroke();
       }
     }
@@ -134,11 +138,11 @@ export function drawMap(canvas, { stops, legs, roads, board, exit, pieces, azimu
   for (let i = board; i <= exit; i++) {
     const end = i === board || i === exit;
     ctx.beginPath();
-    ctx.arc(...places[i], end ? 8 : 2.6, 0, 7);
-    ctx.fillStyle = end ? '#b81226' : '#fff';
+    ctx.arc(...places[i], end ? 7 : 2, 0, 7);
+    ctx.fillStyle = end ? colours.ink : colours.land;
     ctx.fill();
     if (end) {
-      ctx.strokeStyle = '#fff';
+      ctx.strokeStyle = colours.land;
       ctx.lineWidth = 3;
       ctx.stroke();
     }
@@ -157,7 +161,7 @@ export function drawMap(canvas, { stops, legs, roads, board, exit, pieces, azimu
   const dy = -Math.cos(azimuth * RAD);
   const reach = Math.min((width / 2 - 24) / Math.abs(dx), (height / 2 - 24) / Math.abs(dy));
   ctx.translate(width / 2 + dx * reach, height / 2 + dy * reach);
-  ctx.fillStyle = ctx.strokeStyle = '#c4162a';
+  ctx.fillStyle = ctx.strokeStyle = SUN;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(0, 0, 9, 0, 7);

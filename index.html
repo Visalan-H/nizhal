@@ -4,48 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nizhal bus shade</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Cpath fill='%23ffd21f' d='M0 0h1v2H0z'/%3E%3Cpath fill='%230b5cad' d='M1 0h1v2H1z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Cpath fill='%23ffc83d' d='M0 0h1v2H0z'/%3E%3Cpath fill='%232456c7' d='M1 0h1v2H1z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Anek+Tamil:wght@700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-  <h1><span lang="ta">நிழல்</span> Nizhal <small>The shady side of your MTC bus</small></h1>
+  <h1>Nizhal <span lang="ta">நிழல்</span></h1>
 
   <section class="sign" aria-label="Your bus">
-    <div class="number">
-      <label for="number">Bus number</label>
-      <input id="number" role="combobox" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
-        placeholder="29C" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
-    </div>
+    <input id="number" role="combobox" aria-label="Bus number" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
+      placeholder="Bus" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
     <div class="pick towards">
       <label for="direction">Towards</label>
       <strong id="direction-text"></strong>
       <select id="direction"></select>
     </div>
-    <button id="swap" type="button" aria-label="Show the return trip">
+    <button id="swap" type="button" aria-label="Show the return trip" title="Return trip">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M3.5 9.5 8 5l4.5 4.5M16 4v15M11.5 14.5 16 19l4.5-4.5"/></svg>
     </button>
     <div id="matches" hidden></div>
   </section>
 
   <section class="answer" id="answer" aria-label="Where to sit">
-    <div class="verdict" role="status">
+    <div role="status">
       <h2 id="title">Loading routes</h2>
       <p id="reason"></p>
     </div>
-    <div class="view">
-      <svg id="bus" viewBox="20 0 280 410" role="img" aria-label="Bus seen from above, with the sunny seats marked"></svg>
-      <p class="side left"><b>Left</b><span id="left"></span></p>
-      <p class="side right"><b>Right</b><span id="right"></span></p>
-      <label class="chip"><input id="skip" type="checkbox"> <span>Skip ladies' seats</span></label>
-      <button class="chip" id="more" type="button">Route map <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>
+    <div class="stage">
+      <p class="side"><b>Left</b><span id="left"></span></p>
+      <svg id="bus" viewBox="40 50 240 310" role="img" aria-label="Bus seen from above, with the shady seats in blue"></svg>
+      <p class="side"><b>Right</b><span id="right"></span></p>
     </div>
   </section>
 
   <section class="controls" aria-label="Time and stops">
     <div class="clock">
-      <label for="time">Get on at <output id="clock" for="time"></output></label>
+      <label for="time">Leaving at <output id="clock" for="time"></output></label>
       <button id="now" type="button">Now</button>
       <div class="pick day">
         <strong id="date-text"></strong>
@@ -60,14 +55,19 @@
       <div class="pick"><label for="board">Get on</label><strong id="board-text"></strong><select id="board"></select></div>
       <div class="pick"><label for="exit">Get off</label><strong id="exit-text"></strong><select id="exit"></select></div>
     </div>
+    <div class="extras">
+      <label><input id="skip" type="checkbox"> <span>Skip ladies' seats</span></label>
+      <button id="more" type="button">Route map <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>
+    </div>
   </section>
 </main>
 
+<div class="below">
 <section class="route" id="route" aria-labelledby="route-title">
   <div class="road">
     <h3 id="route-title"></h3>
     <canvas id="map" role="img" aria-label="Map of the route. The list of stops below has the same facts."></canvas>
-    <p class="key">The line has two stripes, one for each side of the bus. <span class="sunny">Yellow is sun</span>, <span class="shady">blue is shade</span>. North is up.</p>
+    <p class="key">Each stripe is one side of the bus. <span class="sunny">Sun</span> &nbsp;<span class="shady">Shade</span></p>
   </div>
   <div class="calls">
     <h3>Stops and sun</h3>
@@ -80,6 +80,7 @@
   <p>The answer assumes a clear sky. It ignores shade from buildings and trees.</p>
   <p>Routes and timings: <a href="https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one">Reclaim Chennai</a>, from the Chennai One app, October and November 2026, under ODbL. Checked and corrected on 23 December 2026. Routes may have changed since. Not an MTC website.</p>
 </footer>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
