@@ -28,44 +28,44 @@ export function sunPosition(date, lat, lon) {
   return { azimuth: wrap(azimuth / RAD + 180), elevation: elevation / RAD };
 }
 
-export function bearing([, lat1, lon1], [, lat2, lon2]) {
-  const east = (lon2 - lon1) * Math.cos(((lat1 + lat2) / 2) * RAD);
-  return wrap(Math.atan2(east, lat2 - lat1) / RAD);
-}
-
 // stops: [name, lat, lon]. times: minutes from the first stop. start: Date at stops[0].
-export function rideShade(stops, times, start) {
-  const hops = [];
+// legs: the road from each stop to the next, as [bearing, metres, bearing, metres, ...].
+export function rideShade(stops, times, legs, start) {
+  const pieces = [];
   const total = { left: 0, right: 0, day: 0, all: 0 };
   const minutes = { left: 0, right: 0 };
   let x = 0;
   let y = 0;
 
-  for (let i = 0; i < stops.length - 1; i++) {
-    const length = times[i + 1] - times[i];
+  legs.forEach((leg, i) => {
+    const hop = times[i + 1] - times[i];
+    const road = leg.reduce((sum, value, k) => (k % 2 ? sum + value : sum), 0);
     const middle = (times[i] + times[i + 1]) / 2 - times[0];
     const sun = sunPosition(new Date(start.getTime() + middle * 60000), stops[i][1], stops[i][2]);
-    let side = 'none';
-    total.all += length;
-    if (sun.elevation > 0) {
-      const angle = (sun.azimuth - bearing(stops[i], stops[i + 1])) * RAD;
-      const flat = Math.cos(sun.elevation * RAD);
-      const light = flat * Math.sin(angle);
-      total.day += length;
-      total[light > 0 ? 'right' : 'left'] += Math.abs(light) * length;
-      x += light * length;
-      y += flat * Math.cos(angle) * length;
-      if (Math.abs(light) > NOTICEABLE) {
-        side = light > 0 ? 'right' : 'left';
-        minutes[side] += length;
+    const flat = Math.cos(sun.elevation * RAD);
+    total.all += hop;
+    for (let k = 0; k < leg.length; k += 2) {
+      const length = (hop * leg[k + 1]) / road;
+      let side = 'none';
+      if (sun.elevation > 0) {
+        const angle = (sun.azimuth - leg[k]) * RAD;
+        const light = flat * Math.sin(angle);
+        total.day += length;
+        total[light > 0 ? 'right' : 'left'] += Math.abs(light) * length;
+        x += light * length;
+        y += flat * Math.cos(angle) * length;
+        if (Math.abs(light) > NOTICEABLE) {
+          side = light > 0 ? 'right' : 'left';
+          minutes[side] += length;
+        }
       }
+      pieces.push({ length, side });
     }
-    hops.push({ length, side });
-  }
+  });
 
   const gap = total.all ? (total.right - total.left) / total.all : 0;
   let sit = gap > 0 ? 'left' : 'right';
   if (Math.abs(gap) < SAME) sit = 'either';
   if (!total.day) sit = 'dark';
-  return { sit, minutes, total: total.all, hops, sunAngle: wrap(Math.atan2(x, y) / RAD) };
+  return { sit, minutes, total: total.all, pieces, sunAngle: wrap(Math.atan2(x, y) / RAD) };
 }

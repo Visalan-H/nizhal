@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 import { findBuses, groupByNumber, returnTrip } from '../routes.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url)));
-const buses = groupByNumber(read('stops'), read('routes'));
+const buses = groupByNumber(read('stops'), read('routes'), read('legs'));
 
 test('every direction has matching stops and times that never go back', () => {
   for (const list of buses.values()) {
-    for (const { stops, times } of list) {
+    for (const { stops, times, legs } of list) {
       assert.equal(stops.length, times.length);
+      assert.equal(legs.length, stops.length - 1);
+      assert.ok(legs.every((leg) => leg?.length >= 2 && leg.length % 2 === 0));
       assert.ok(stops.length > 1 && stops.every(Boolean));
       assert.ok(times.every((t, i) => i === 0 || t >= times[i - 1]));
     }
@@ -32,4 +34,17 @@ test('every trip has a way back that ends near the start', () => {
       assert.ok(Math.hypot(end[1] - stops[0][1], end[2] - stops[0][2]) < 0.011);
     }
   }
+});
+
+test('well-known buses show their main route first', () => {
+  const ends = (number) => {
+    const { stops } = buses.get(number)[0];
+    return [stops[0][0], stops.at(-1)[0]].map((n) => n.split(' ')[0]).sort().join(' - ');
+  };
+  assert.equal(ends('29C'), 'Besant - Perambur');
+  assert.equal(ends('23C'), 'Ayanavaram - Besant');
+  assert.equal(ends('57'), 'Redhills - Vallalar');
+  assert.equal(ends('46'), 'M.G.R. - T.V.K.');
+  assert.equal(ends('113'), 'Guindy - Redhills');
+  assert.equal(ends('1'), 'Thiruvanmiyur - Thiruvottiyur');
 });

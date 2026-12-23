@@ -12,23 +12,25 @@ It is a static site. No build step, no server, no API keys.
 
 ## How it works
 
-- `sun.js` finds the sun's position and compares it with the bus's direction between each pair of stops.
+- `sun.js` finds the sun's position and compares it with the direction of the road, piece by piece.
 - `routes.js` looks up buses, directions and return trips.
 - `app.js` draws the page.
 - `scripts/build_data.py` turns the source feed into `data/*.json`.
 
 ## Update the routes
 
-Download and unzip the
-[feed](https://raw.githubusercontent.com/ungalsoththu/ChennaiGTFS/main/data/chennai-unified-gtfs.zip), then:
+Get the `.txt` files from
+[data/chennai-one/mtc](https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one/mtc), then:
 
-    python3 scripts/build_data.py <unzipped folder>
+    pip install numpy
+    python3 scripts/build_data.py <folder>
 
 ## Limits
 
-- The feed has no road shapes, so the bus is assumed to go straight from stop to stop.
 - Shade from buildings, trees and clouds is ignored.
-- Stops that force a long detour are dropped, because their map position is wrong.
+- A few stretches with an unclear road path use a straight line between stops.
+- Rare versions of a route with the same end stops as a common one are left out.
 - When the feed has no return trip, the outward route is reversed.
 
-Route data: [ChennaiGTFS](https://github.com/ungalsoththu/ChennaiGTFS), ODbL.
+Route data: [Reclaim Chennai](https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one),
+built from the Chennai One app. ODbL.

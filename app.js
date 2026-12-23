@@ -2,8 +2,8 @@ import { findBuses, groupByNumber, plain, returnTrip } from './routes.js';
 import { rideShade } from './sun.js';
 
 const $ = (id) => document.getElementById(id);
-const SAVED = 'nizhal-trip';
-const FIRST_VISIT = { number: '29C', direction: 0 };
+const SAVED = 'nizhal-trip-2';
+const FIRST_VISIT = { number: '29C' };
 
 let buses = new Map();
 let trip = { number: '', direction: 0, board: 0, exit: 0 };
@@ -34,8 +34,9 @@ function directionLabels() {
   const names = directions().map((d) => `${d.stops[0][0]} to ${d.stops.at(-1)[0]}`);
   return names.map((name, i) => {
     const repeated = names.filter((n) => n === name).length > 1;
-    const { stops } = directions()[i];
-    return repeated ? `${name}, via ${stops[stops.length >> 1][0]}` : name;
+    const { stops, trips } = directions()[i];
+    const via = repeated ? `, via ${stops[stops.length >> 1][0]}` : '';
+    return `${name}${via}${trips ? ` (${trips} a day)` : ''}`;
   });
 }
 
@@ -61,9 +62,10 @@ function draw() {
     $('reason').textContent = 'The sun moves, so the answer needs a date and a time.';
     return;
   }
-  const { stops, times } = directions()[trip.direction];
+  const { stops, times, legs } = directions()[trip.direction];
   const range = [trip.board, trip.exit + 1];
-  const ride = rideShade(stops.slice(...range), times.slice(...range), start);
+  const road = legs.slice(trip.board, trip.exit);
+  const ride = rideShade(stops.slice(...range), times.slice(...range), road, start);
   drawAnswer(ride);
   $('from').textContent = stops[trip.board][0];
   $('to').textContent = stops[trip.exit][0];
@@ -95,8 +97,8 @@ function drawAnswer(ride) {
   }
   $('bus').innerHTML = busPicture(ride, sunny);
   $('strip').innerHTML = ['left', 'right'].map((side) => {
-    const hops = ride.hops.map((h) => `<i style="flex:${h.length}"${h.side === side ? ' data-sun' : ''}></i>`).join('');
-    return `<div class="track"><span>${side === 'left' ? 'Left' : 'Right'}</span><div>${hops}</div></div>`;
+    const parts = ride.pieces.map((p) => `<i style="flex:${p.length}"${p.side === side ? ' data-sun' : ''}></i>`).join('');
+    return `<div class="track"><span>${side === 'left' ? 'Left' : 'Right'}</span><div>${parts}</div></div>`;
   }).join('');
 }
 
@@ -240,8 +242,8 @@ async function load(name) {
 }
 
 try {
-  const [stops, routes] = await Promise.all([load('stops'), load('routes')]);
-  buses = groupByNumber(stops, routes);
+  const [stops, routes, legs] = await Promise.all(['stops', 'routes', 'legs'].map(load));
+  buses = groupByNumber(stops, routes, legs);
   const saved = savedTrip();
   $('when').value = chennaiNow();
   $('skip').checked = Boolean(saved.skip);
