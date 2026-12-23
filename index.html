@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nizhal bus shade</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Cpath fill='%23ffd21f' d='M0 0h1v2H0z'/%3E%3Cpath fill='%230b5cad' d='M1 0h1v2H1z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Anek+Tamil:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="trip" aria-label="Your trip">
+    <h1><span lang="ta">நிழல்</span> Nizhal</h1>
+    <p class="lead">Find the shady side of your MTC bus.</p>
+
+    <div class="field number">
+      <label for="number">Bus number</label>
+      <input id="number" role="combobox" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
+        autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
+      <ul id="matches" role="listbox" aria-label="Matching buses" hidden></ul>
+      <p id="unknown" class="hint" role="status" hidden></p>
+    </div>
+
+    <div class="field">
+      <label for="direction">Direction</label>
+      <div class="row">
+        <select id="direction"></select>
+        <button id="swap" type="button">Return trip</button>
+      </div>
+    </div>
+
+    <div class="pair">
+      <div class="field"><label for="board">Get on at</label><select id="board"></select></div>
+      <div class="field"><label for="exit">Get off at</label><select id="exit"></select></div>
+    </div>
+
+    <div class="field">
+      <label for="when">Bus leaves your stop at</label>
+      <input id="when" type="datetime-local">
+      <div class="presets">
+        <button type="button" data-time="now">Now</button>
+        <button type="button" data-time="08:00">8 am</button>
+        <button type="button" data-time="13:00">1 pm</button>
+        <button type="button" data-time="17:00">5 pm</button>
+      </div>
+    </div>
+
+    <label class="check"><input id="skip" type="checkbox"> <span>Left side is ladies' seats, and I can't use them</span></label>
+  </section>
+
+  <section class="answer" id="answer" data-sit="wait">
+    <div class="verdict" role="status">
+      <h2 id="title">Loading routes</h2>
+      <p id="reason"></p>
+    </div>
+    <div class="view">
+      <p class="side left"><b>Left</b><span id="left"></span></p>
+      <svg id="bus" viewBox="0 -15 320 440" role="img" aria-label="Bus seen from above, with the sunny seats marked"></svg>
+      <p class="side right"><b>Right</b><span id="right"></span></p>
+    </div>
+    <div class="line">
+      <h3>Sun along the way</h3>
+      <div id="strip"></div>
+      <p class="ends"><span id="from"></span><span id="to"></span></p>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Left and right are as you face the driver's direction. The answer assumes a clear sky and ignores shade from buildings and trees.</p>
+  <p>Routes and timings: <a href="https://github.com/ungalsoththu/ChennaiGTFS">ChennaiGTFS</a>, ODbL, collected April 2026. Routes may have changed since. Not an MTC website.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
