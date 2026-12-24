@@ -1,7 +1,7 @@
 import { findBuses, groupByNumber, plain, returnTrip, reversed } from './routes.js';
 import { rideShade, sunPosition } from './sun.js';
 import { allRoads, drawMap } from './map.js';
-import { apart, hopAt, liveBuses, waysOf } from './live.js';
+import { apart, hopAt, liveBuses, nearestStop, waysOf } from './live.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVED = 'nizhal-trip-2';
@@ -98,6 +98,7 @@ function drawDirections() {
 
 // Draws everything that depends on the bus, the stops or the date.
 function drawTrip() {
+  $('near-status').textContent = '';
   const { stops, times, estimated, reversedFrom } = current();
   $('note').hidden = !estimated;
   $('note').textContent = reversedFrom !== undefined
@@ -157,6 +158,7 @@ function drawAnswer() {
   $('now').hidden = live;
   $('clock-label').textContent = riding ? 'Now' : 'Leaving at';
   $('ride').textContent = riding ? `Riding ${riding}. Tap to stop` : "I'm on this bus";
+  $('near').hidden = Boolean(riding);
   drawOptions();
   // Same words must not be written again, or screen readers repeat them.
   if ($('title').textContent !== title) $('title').textContent = title;
@@ -235,6 +237,23 @@ function myPlace() {
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 20000 },
     );
   });
+}
+
+// Starts the trip at the stop closest to the rider.
+async function boardNearby() {
+  const say = (text) => ($('near-status').textContent = text);
+  say('Looking for your nearest stop');
+  const here = await myPlace();
+  if (riding) return;
+  if (!here) return say('Your phone did not share your location. Pick your stop below.');
+  const { stops } = current();
+  const { stop, metres } = nearestStop(stops, here);
+  if (metres > NEARBY) return say('This route has no stop near you.');
+  if (stop === stops.length - 1) return say('You are at the last stop. Tap the arrows at the top for the return trip.');
+  trip.board = stop;
+  if (trip.exit <= stop) trip.exit = stops.length - 1;
+  drawTrip();
+  say(`Get on at ${stops[stop][0]}, ${distanceText(metres)}.`);
 }
 
 async function openFinder() {
@@ -454,6 +473,7 @@ function listenToNumber() {
 function listen() {
   listenToNumber();
   listenToFinder();
+  $('near').addEventListener('click', boardNearby);
   $('direction').addEventListener('change', (e) => {
     const direction = Number(e.target.value);
     riding = null;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { groupByNumber } from '../routes.js';
-import { hopAt, readFeed, waysOf } from '../live.js';
+import { hopAt, nearestStop, readFeed, waysOf } from '../live.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url)));
 const buses = groupByNumber(read('stops'), read('routes'), read('legs'));
@@ -47,4 +47,18 @@ test('a place is found on its hop, never behind the rider', () => {
   assert.ok([9, 10].includes(hopAt(list[0], stopAt(0, 10))));
   assert.equal(hopAt(list[0], stopAt(0, 2), 20), null);
   assert.equal(hopAt(list[0], [12, 79]), null);
+});
+
+test('the nearest stop is one to get on at', () => {
+  const { stops } = list[0];
+  const last = stops.length - 1;
+  assert.deepEqual(nearestStop(stops, stopAt(0, 0)), { stop: 0, metres: 0 });
+  assert.deepEqual(nearestStop(stops, stopAt(0, 10)), { stop: 10, metres: 0 });
+  assert.equal(nearestStop(stops, stopAt(0, last)).stop, last);
+  assert.ok(nearestStop(stops, [12, 79]).metres > 100000);
+});
+
+test('a route that ends where it starts is boarded at its start', () => {
+  const loop = [['A', 13, 80.2], ['B', 13.02, 80.2], ['A, exit gate', 13.0005, 80.2]];
+  assert.equal(nearestStop(loop, [13.0005, 80.2]).stop, 0);
 });

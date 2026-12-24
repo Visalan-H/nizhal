@@ -70,7 +70,9 @@ output { font-size: 20px; font-weight: 700; color: var(--ink); margin-left: 4px;
 #time::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--shade); border: 4px solid var(--bg); }
 #time::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--shade); border: 4px solid var(--bg); }
 
-#ride { margin: 8px 0 4px; min-height: 48px; border-radius: 14px; color: var(--shade); font-weight: 600; }
+.place { display: flex; gap: 8px; margin: 8px 0 4px; }
+.place button { flex: 1; min-height: 48px; border-radius: 14px; color: var(--shade); font-weight: 600; }
+#near-status { font-size: 15px; color: var(--soft); }
 
 dialog { width: 100%; max-width: 480px; max-height: 86dvh; margin: auto auto 0; padding: 20px; border: 0; border-radius: 20px 20px 0 0; background: var(--bg); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: #0a142699; }

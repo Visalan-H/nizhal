@@ -42,7 +42,11 @@
       <button id="now" type="button">Use current time</button>
     </div>
     <input id="time" type="range" min="0" max="1435" step="5">
-    <button id="ride" type="button">I'm on this bus</button>
+    <div class="place">
+      <button id="near" type="button">Nearest stop</button>
+      <button id="ride" type="button">I'm on this bus</button>
+    </div>
+    <p id="near-status" role="status"></p>
     <details class="options">
       <summary><span id="options-text"></span></summary>
       <div class="pick"><label for="board">Get on</label><strong id="board-text"></strong><select id="board"></select></div>
