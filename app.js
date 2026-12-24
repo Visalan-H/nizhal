@@ -2,6 +2,9 @@ import { findBuses, groupByNumber, plain, returnTrip, reversed } from './routes.
 import { rideShade, sunPosition } from './sun.js';
 import { allRoads, drawMap } from './map.js';
 import { apart, hopAt, liveBuses, nearestStop, waysOf } from './live.js';
+import { sunnySide, sunRuns } from './stop.js';
+import { drawRoad, seats } from './draw.js';
+import { distanceText, startHome } from './home.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVED = 'nizhal-trip-2';
@@ -10,6 +13,7 @@ const RECENT_LIMIT = 5;
 // Started in December 2026, but no stop list is published yet.
 const TOO_NEW = ['170V', '63X', '114AX'];
 const NEARBY = 3000; // Metres.
+const WARN_AT = 2; // Stops before the end of the ride.
 const BACK_TO_NOW = 5 * 60000; // Time away after which the page returns to the current time.
 
 let buses = new Map();
@@ -19,7 +23,14 @@ let recent = [];
 let hiddenAt = 0;
 let live = true; // Follows the clock until the time or date is changed.
 let active = -1;
+let home;
 let riding = null; // The id of the live bus the rider is on.
+let boarded = 0; // The stop where the ride began.
+let located = false; // Whether the phone shared its place on this ride.
+let warned = false;
+let follower = 0;
+let sound = null;
+let lock = null; // Keeps the screen on during a ride.
 let found = null; // What the finder last loaded: { live, labels, here }.
 
 const directions = () => buses.get(trip.number) ?? [];
@@ -56,7 +67,7 @@ function ride(minute) {
 }
 
 function chooseBus(number, saved = {}) {
-  riding = null;
+  endRide();
   const list = buses.get(number);
   if (Number.isInteger(saved.reversedFrom) && list[saved.reversedFrom]) {
     const source = list[saved.reversedFrom];
@@ -75,7 +86,7 @@ function chooseBus(number, saved = {}) {
 
 function save() {
   try {
-    localStorage.setItem(SAVED, JSON.stringify({ ...trip, board: riding ? 0 : trip.board, reversedFrom: current().reversedFrom, recent, skip: $('skip').checked }));
+    localStorage.setItem(SAVED, JSON.stringify({ ...trip, board: riding ? boarded : trip.board, reversedFrom: current().reversedFrom, recent, skip: $('skip').checked }));
   } catch {}
 }
 
@@ -108,9 +119,11 @@ function drawTrip() {
   drawDirections();
   $('direction-text').textContent = shortName(stops.at(-1)[0]);
   $('board').replaceChildren(...options.slice(0, -1));
-  $('exit').replaceChildren(...stops.map((s, i) => new Option(s[0], i)).slice(trip.board + 1));
+  for (const id of ['exit', 'ride-exit']) {
+    $(id).replaceChildren(...stops.map((s, i) => new Option(s[0], i)).slice(trip.board + 1));
+    $(id).value = trip.exit;
+  }
   $('board').value = trip.board;
-  $('exit').value = trip.exit;
   $('board-text').textContent = shortName(stops[trip.board][0]);
   $('exit-text').textContent = shortName(stops[trip.exit][0]);
   const minutes = times[trip.exit] - times[trip.board];
@@ -144,27 +157,38 @@ function verdict({ sit, minutes }) {
   }
   const other = sit === 'left' ? 'right' : 'left';
   const [less, more] = [Math.round(minutes[sit]), Math.round(minutes[other])];
-  return [`Sit on the ${sit}`, more > less ? `${less} min of sun instead of ${more}.` : 'The sunlight is weaker on this side.'];
+  return [`Sit ${sit}`, more > less ? `${less} min of sun instead of ${more}.` : 'The sunlight is weaker on this side.'];
+}
+
+const sunnyOf = (sit) => ({ left: 'right', right: 'left' })[sit] ?? '';
+
+// The answer in a few words, for one line of the stop page.
+function shadeOf({ number, direction, board, minutes = 0 }) {
+  const { stops, times, legs } = buses.get(number)[direction];
+  const start = new Date(Date.now() + minutes * 60000);
+  const { sit, minutes: sun } = rideShade(stops.slice(board), times.slice(board), legs.slice(board), start);
+  const sunny = sunnyOf(sit);
+  if (sit === 'dark') return { label: 'Any', note: 'The sun is down', sunny };
+  if (sit === 'either') return { label: 'Either', note: 'Same on both sides', sunny };
+  if (sit === 'left' && $('skip').checked) return { label: 'Right aisle', note: 'The left may be reserved', sunny };
+  const [less, more] = [Math.round(sun[sit]), Math.round(sun[sunny])];
+  return { label: sit === 'left' ? 'Left' : 'Right', note: more > less ? `${less} min of sun, not ${more}` : 'Weaker sun on this side', sunny };
 }
 
 function drawAnswer() {
   const minute = Number($('time').value);
   const result = ride(minute);
-  const sunny = { left: 'right', right: 'left' }[result.sit] ?? '';
   const [title, reason] = verdict(result);
   $('clock').textContent = clockText(minute);
   $('time').setAttribute('aria-valuetext', `${clockText(minute)}, ${title}`);
   $('date-text').textContent = dateText();
   $('now').hidden = live;
-  $('clock-label').textContent = riding ? 'Now' : 'Leaving at';
-  $('ride').textContent = riding ? `Riding ${riding}. Tap to stop` : "I'm on this bus";
-  $('near').hidden = Boolean(riding);
   drawOptions();
   // Same words must not be written again, or screen readers repeat them.
   if ($('title').textContent !== title) $('title').textContent = title;
   if ($('reason').textContent !== reason) $('reason').textContent = reason;
-  $('answer').dataset.sunny = sunny;
-  $('bus').setAttribute('aria-label', sunny ? `Bus facing up. More intense sun on the ${sunny}.` : 'Bus facing up. Both sides are similar.');
+  $('seats').replaceChildren(seats(sunnyOf(result.sit)));
+  if (riding) drawRide(result, title, reason);
   drawCalls(result, minute);
   drawRoute(result, minute);
 }
@@ -172,15 +196,34 @@ function drawAnswer() {
 function drawRoute({ pieces }, minute) {
   const { stops, times, legs } = current();
   const { board, exit } = trip;
+  drawRoad($('road'), current(), trip, sunRuns(times.slice(board, exit + 1), pieces));
   const middle = minute + (times[exit] - times[board]) / 2;
   const sun = sunPosition(startOf(middle), stops[board][1], stops[board][2]);
   drawMap($('map'), { stops, legs, roads, board, exit, pieces, azimuth: sun.elevation > 0 ? sun.azimuth : null });
 }
 
-function sunnySide(pieces, hop) {
-  const sum = { left: 0, right: 0, none: 0 };
-  for (const p of pieces) if (p.hop === hop) sum[p.side] += p.length;
-  return Object.keys(sum).reduce((a, b) => (sum[b] > sum[a] ? b : a), 'none');
+function nextSun([now, ...later]) {
+  const turn = later.find(({ side, from, to }) => side !== 'none' && side !== now.side && to - from > 1);
+  if (now.side === 'none') return turn ? `Sun on the ${turn.side} in ${turn.from} min.` : 'No side sun until you get off.';
+  return turn ? `The sun moves to the ${turn.side} in ${turn.from} min.` : `The sun stays on the ${now.side} until you get off.`;
+}
+
+function drawRide({ sit, pieces }, title, reason) {
+  const { stops, times } = current();
+  const { board, exit } = trip;
+  const left = exit - board;
+  $('ride-bus').textContent = trip.number;
+  $('ride-place').textContent = `Near ${stops[board][0]}`;
+  $('ride-seats').replaceChildren(seats(sunnyOf(sit)));
+  if ($('ride-title').textContent !== title) $('ride-title').textContent = title;
+  $('ride-next').textContent = sit === 'dark' ? reason : nextSun(sunRuns(times.slice(board, exit + 1), pieces));
+  $('ride-left').textContent = left === 1 ? 'Next stop is yours' : `${left} stops left`;
+  $('ride-minutes').textContent = `${times[exit] - times[board]} min`;
+  $('ride-progress').max = exit - boarded;
+  $('ride-progress').value = board - boarded;
+  $('ride-exit-text').textContent = stops[exit][0];
+  $('warn').disabled = !located;
+  $('warn-note').textContent = located ? 'Works while this screen is open' : 'Needs your location';
 }
 
 function drawCalls({ pieces }, minute) {
@@ -206,25 +249,6 @@ function drawCalls({ pieces }, minute) {
     item.append(time, rail, stop, note);
     return item;
   }));
-}
-
-function busPicture() {
-  const seat = (x, y, side) =>
-    `<rect class="seat ${side}" x="${x}" y="${y}" width="19" height="17" rx="5"/>`;
-  const seats = [];
-  for (let y = 116; y < 320; y += 25) {
-    // The gaps on the left are the two doors.
-    if (y !== 116 && y !== 266) seats.push(seat(113, y, 'left'), seat(134, y, 'left'));
-    seats.push(seat(168, y, 'right'), seat(189, y, 'right'));
-  }
-  return `
-    <path class="tyres" d="M101 96v22m118-22v22M101 293v22m118-22v22"/>
-    <path class="mirror" d="M103 80L90 74V88M217 80L230 74V88"/>
-    <path class="body" d="M102 76Q102 64 114 63Q160 57 206 63Q218 64 218 76V342Q218 348 212 348H108Q102 348 102 342Z"/>
-    <path class="glass" d="M110 74Q160 64 210 74V86Q160 78 110 86Z"/>
-    <circle class="wheel" cx="190" cy="100" r="7"/>
-    <path class="door" d="M102 117V132M102 267V282"/>
-    ${seats.join('')}`;
 }
 
 // Null when the phone does not share its place. Browsers only share it with https pages.
@@ -294,11 +318,6 @@ function drawFinder() {
   else $('finder-status').textContent = `No live ${trip.number} ${here ? 'near you' : 'running'} now.`;
 }
 
-function distanceText(metres) {
-  if (metres < 100) return 'right here';
-  return metres < 950 ? `${Math.round(metres / 100) * 100} m away` : `${(metres / 1000).toFixed(1)} km away`;
-}
-
 function finderRow({ bus, direction, hop }, here) {
   const { stops } = buses.get(bus.number)[direction];
   const row = document.createElement('button');
@@ -327,35 +346,112 @@ function startRide(bus, direction, hop) {
   const way = directions()[direction];
   // The phone knows its place better than the feed does.
   const board = (here && hopAt(way, here)) ?? hop;
+  endRide();
   riding = bus.id;
+  boarded = board;
+  located = Boolean(here);
   trip = { ...trip, direction, board, exit: same && exit > board ? exit : way.stops.length - 1 };
+  warned = trip.exit - board <= WARN_AT;
+  // Browsers let a page make sound later only if it starts here, on a tap.
+  sound ??= window.AudioContext ? new AudioContext() : null;
+  sound?.resume();
+  follower = setInterval(followRide, located ? 20000 : 60000);
+  keepScreenOn();
   setNow();
   drawTrip();
   $('finder').close();
+  drawPage();
+}
+
+async function keepScreenOn() {
+  const mine = await navigator.wakeLock?.request('screen').catch(() => null);
+  if (riding) lock = mine;
+  else mine?.release();
+}
+
+function endRide() {
+  riding = null;
+  clearInterval(follower);
+  lock?.release();
+  lock = null;
+  $('ride-alert').textContent = '';
+}
+
+function warnBeforeStop() {
+  const left = trip.exit - trip.board;
+  if (warned || !located || !$('warn').checked || left > WARN_AT) return;
+  warned = true;
+  $('ride-alert').textContent = 'Get ready. Your stop is close.';
+  navigator.vibrate?.([400, 200, 400, 200, 400]);
+  if (!sound) return;
+  for (const at of [0, 0.5, 1]) {
+    const beep = sound.createOscillator();
+    beep.frequency.value = 880;
+    beep.connect(sound.destination);
+    beep.start(sound.currentTime + at);
+    beep.stop(sound.currentTime + at + 0.25);
+  }
 }
 
 // Moves the start of the ride along with the bus. A failed lookup leaves it where it was.
 async function followRide() {
   const id = riding;
-  const here = (await myPlace()) ?? (await liveBuses().catch(() => [])).find((bus) => bus.id === id)?.place;
+  const mine = await myPlace();
+  const here = mine ?? (await liveBuses().catch(() => [])).find((bus) => bus.id === id)?.place;
   if (!here || riding !== id) return;
+  located = Boolean(mine);
   const hop = hopAt(current(), here, trip.board);
-  if (hop === null || hop === trip.board) return;
-  if (hop >= trip.exit) stopRide();
-  else {
+  if (hop === null) return;
+  if (hop >= trip.exit) return stopRide();
+  if (hop !== trip.board) {
     trip.board = hop;
     drawTrip();
   }
+  warnBeforeStop();
 }
 
 function stopRide() {
-  riding = null;
-  trip.board = 0;
+  endRide();
+  trip.board = boarded;
   drawTrip();
+  drawPage();
+}
+
+// The bus page has its own step in the browser history, so the phone's back button returns to the stop.
+function drawPage() {
+  const onBus = history.state?.page === 'bus';
+  const page = onBus ? (riding ? 'ride' : 'bus') : 'home';
+  if (document.body.dataset.page !== page) scrollTo(0, 0);
+  document.body.dataset.page = page;
+  $('back').textContent = home.stopName() ?? 'All buses';
+  $('resume').hidden = !riding;
+  $('resume').textContent = `On the ${trip.number}. Back to your ride`;
+  if (onBus) return drawAnswer();
+  setNow();
+  home.draw();
+}
+
+function openPage() {
+  if (history.state?.page !== 'bus') history.pushState({ page: 'bus' }, '');
+  drawPage();
+}
+
+function openBus({ number, direction, board }) {
+  const exit = direction === undefined ? undefined : buses.get(number)[direction].stops.length - 1;
+  chooseBus(number, { direction, board, exit });
+  setNow();
+  openPage();
 }
 
 function listenToFinder() {
-  $('ride').addEventListener('click', () => (riding ? stopRide() : openFinder()));
+  $('ride').addEventListener('click', openFinder);
+  $('ride-end').addEventListener('click', stopRide);
+  $('ride-exit').addEventListener('change', (e) => {
+    trip.exit = Number(e.target.value);
+    warned = trip.exit - trip.board <= WARN_AT;
+    $('ride-alert').textContent = '';
+    drawTrip();
+  });
   $('plate').addEventListener('input', drawFinder);
   $('finder-close').addEventListener('click', () => $('finder').close());
   $('finder').addEventListener('click', (e) => e.target === $('finder') && $('finder').close());
@@ -410,14 +506,16 @@ function fitNumber() {
   $('number').classList.toggle('long', $('number').value.length > 4);
 }
 
+const missing = (typed) => (TOO_NEW.includes(plain(typed))
+  ? `Bus ${typed.toUpperCase()} is new or just changed. MTC has not published its stops yet.`
+  : `Nothing found for ${typed}. Check the spelling or the number on the board.`);
+
 function onType() {
   const typed = $('number').value.trim();
   fitNumber();
   const found = findBuses(buses, typed);
   openMatches(found);
-  if (typed && !found.length) showNote(TOO_NEW.includes(plain(typed))
-    ? `Bus ${typed.toUpperCase()} is new or just changed. MTC has not published its stops yet.`
-    : `No timetable for bus ${typed}. Check the number on the board.`);
+  if (typed && !found.length) showNote(missing(typed));
 }
 
 const rows = () => [...$('matches').querySelectorAll('[role=option]')];
@@ -474,14 +572,20 @@ function listen() {
   listenToNumber();
   listenToFinder();
   $('near').addEventListener('click', boardNearby);
+  $('back').addEventListener('click', () => history.back());
+  $('resume').addEventListener('click', openPage);
+  addEventListener('popstate', () => {
+    drawPage();
+    if (history.state?.page !== 'bus') home.refresh();
+  });
   $('direction').addEventListener('change', (e) => {
     const direction = Number(e.target.value);
-    riding = null;
+    endRide();
     trip = { ...trip, direction, board: 0, exit: directions()[direction].stops.length - 1 };
     drawTrip();
   });
   $('board').addEventListener('change', (e) => {
-    riding = null;
+    endRide();
     trip.board = Number(e.target.value);
     if (trip.exit <= trip.board) trip.exit = current().stops.length - 1;
     drawTrip();
@@ -492,7 +596,7 @@ function listen() {
   });
   $('swap').addEventListener('click', () => {
     $('swap').classList.toggle('turned');
-    riding = null;
+    endRide();
     trip = { ...trip, ...returnTrip(directions(), trip) };
     drawTrip();
   });
@@ -502,13 +606,13 @@ function listen() {
   });
   $('time').addEventListener('input', () => {
     live = false;
-    riding = null;
+    endRide();
     drawAnswer();
   });
   $('date').addEventListener('change', () => {
     if (!$('date').value) $('date').value = chennaiNow().slice(0, 10);
     live = false;
-    riding = null;
+    endRide();
     drawAnswer();
   });
   $('now').addEventListener('click', () => {
@@ -519,20 +623,27 @@ function listen() {
     const minute = Number($('time').value);
     drawRoute(ride(minute), minute);
   };
-  new ResizeObserver(redrawMap).observe($('map'));
+  const resized = new ResizeObserver(redrawMap);
+  resized.observe($('map'));
+  resized.observe($('road'));
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redrawMap);
   document.fonts?.ready.then(redrawMap);
   setInterval(() => live && !document.hidden && refreshNow(), 60000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hiddenAt = Date.now();
+    else if (riding) {
+      keepScreenOn();
+      refreshNow();
+      followRide();
+    }
     else if (live || Date.now() - hiddenAt > BACK_TO_NOW) refreshNow();
   });
 }
 
 function refreshNow() {
   setNow();
-  drawAnswer();
-  if (riding) followRide();
+  if (history.state?.page === 'bus') drawAnswer();
+  else home.refresh();
 }
 
 function savedTrip() {
@@ -550,7 +661,6 @@ async function load(name) {
 }
 
 try {
-  $('bus').innerHTML = busPicture();
   const [stops, routes, legs] = await Promise.all(['stops', 'routes', 'legs'].map(load));
   buses = groupByNumber(stops, routes, legs);
   roads = allRoads(stops, legs);
@@ -559,9 +669,21 @@ try {
   $('skip').checked = Boolean(saved.skip);
   setNow();
   chooseBus(saved.number, saved);
+  let labels;
+  home = startHome({
+    stops,
+    buses,
+    openBus,
+    missing,
+    recent: () => recent,
+    shade: shadeOf,
+    place: myPlace,
+    feed: async () => ({ live: await liveBuses(), labels: (labels ??= await load('live')) }),
+  });
   listen();
+  drawPage();
 } catch (error) {
   console.error(error);
-  $('title').textContent = 'Routes did not load';
-  $('reason').textContent = 'Check your connection, then reload the page.';
+  $('stop-name').textContent = 'Routes did not load';
+  $('stop-note').textContent = 'Check your connection, then reload the page.';
 }

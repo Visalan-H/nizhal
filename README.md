@@ -1,7 +1,8 @@
 # Nizhal
 
 Tells you which side of a Chennai MTC bus to sit on to stay out of the sun.
-Pick a bus number, your stops and a time.
+It opens on your nearest stop and shows the side for every bus there. Tap a bus to see where the sun is along the road.
+On the bus, it shows the stops left and warns you before yours.
 
 It is a static site with one small cached function for live buses. No build step, no API keys.
 
@@ -16,7 +17,9 @@ It is a static site with one small cached function for live buses. No build step
 - `routes.js` looks up buses, directions and return trips.
 - `map.js` draws the route map. Its background is the roads that all MTC buses use, so it needs no map service.
 - `live.js` reads live bus positions when the rider taps "I'm on this bus". `data/live.json` links the feed's trip labels to our directions.
-- `app.js` draws the page.
+- `stop.js` finds the buses at a stop, estimates when they arrive and splits a ride into sunny stretches.
+- `home.js` draws the stop page. `draw.js` draws the seats and the road.
+- `app.js` draws the bus page and the ride page.
 - `scripts/build_data.py` turns the source feed into `data/*.json`.
 
 ## Update the routes
@@ -38,6 +41,8 @@ Then get [mtc.zip](https://maps.reclaim.city/gtfs/mtc.zip) and link the live tri
 ## Limits
 
 - Live buses come from an unofficial feed by [reclaim.city](https://api.reclaim.city/docs/). It can stop at any time. The rest of the page works without it.
+- Arrival times are estimates: the timetable minutes from the bus's last known stop. A bus can come several minutes later.
+- The stop warning needs the phone's location, and works only while the page is open.
 - Phones share their location only with `https` pages. Without it, the rider picks from all live buses of that number.
 - Shade from buildings, trees and clouds is ignored.
 - A few stretches with an unclear road path use a straight line between stops.
