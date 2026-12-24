@@ -1,4 +1,4 @@
-import { findBuses, groupByNumber, plain, returnTrip, reversed } from './routes.js';
+import { findBuses, groupByNumber, plain, returnTrip, reversed, shortName } from './routes.js';
 import { rideShade, sunPosition } from './sun.js';
 import { allRoads, drawMap } from './map.js';
 import { apart, hopAt, liveBuses, nearestStop, waysOf } from './live.js';
@@ -13,6 +13,7 @@ const RECENT_LIMIT = 5;
 // Started in December 2026, but no stop list is published yet.
 const TOO_NEW = ['170V', '63X', '114AX'];
 const NEARBY = 3000; // Metres.
+const LITTLE = 3; // Minutes of sun too few to compare.
 const WARN_AT = 2; // Stops before the end of the ride.
 const BACK_TO_NOW = 5 * 60000; // Time away after which the page returns to the current time.
 
@@ -39,8 +40,6 @@ const current = () => directions()[trip.direction];
 // Chennai time, whatever zone the phone is in.
 const chennaiNow = () => new Date(Date.now() + 5.5 * 3600000).toISOString();
 const startOf = (minute) => new Date(Date.parse(`${$('date').value}T00:00:00+05:30`) + minute * 60000);
-
-const shortName = (stop) => stop.replace(/ Bus (Terminus|Terminal)$/i, ' B.T.').replace(/ Bus Stand$/i, ' B.S.');
 
 function dateText() {
   const today = chennaiNow().slice(0, 10);
@@ -153,14 +152,16 @@ function verdict({ sit, minutes }) {
       : ['Either side', 'Both sides get about the same sun.'];
   }
   if (sit === 'left' && $('skip').checked) {
-    return ['Right aisle seat', "The left is shadier but may be reserved."];
+    return ['Right aisle', 'The left is shadier but may be reserved.'];
   }
   const other = sit === 'left' ? 'right' : 'left';
   const [less, more] = [Math.round(minutes[sit]), Math.round(minutes[other])];
+  if (more < LITTLE) return [`Sit ${sit}`, 'Almost no side sun on this trip.'];
   return [`Sit ${sit}`, more > less ? `${less} min of sun instead of ${more}.` : 'The sunlight is weaker on this side.'];
 }
 
 const sunnyOf = (sit) => ({ left: 'right', right: 'left' })[sit] ?? '';
+const seatsFor = (sit) => seats(sunnyOf(sit), sit === 'left' && $('skip').checked);
 
 // The answer in a few words, for one line of the stop page.
 function shadeOf({ number, direction, board, minutes = 0 }) {
@@ -170,9 +171,10 @@ function shadeOf({ number, direction, board, minutes = 0 }) {
   const sunny = sunnyOf(sit);
   if (sit === 'dark') return { label: 'Any', note: 'The sun is down', sunny };
   if (sit === 'either') return { label: 'Either', note: 'Same on both sides', sunny };
-  if (sit === 'left' && $('skip').checked) return { label: 'Right aisle', note: 'The left may be reserved', sunny };
+  if (sit === 'left' && $('skip').checked) return { label: 'Right aisle', note: 'The left may be reserved', sunny, aisle: true };
   const [less, more] = [Math.round(sun[sit]), Math.round(sun[sunny])];
-  return { label: sit === 'left' ? 'Left' : 'Right', note: more > less ? `${less} min of sun, not ${more}` : 'Weaker sun on this side', sunny };
+  const note = more < LITTLE ? 'Almost no side sun' : more > less ? `${less} min of sun, not ${more}` : 'Weaker sun on this side';
+  return { label: sit === 'left' ? 'Left' : 'Right', note, sunny };
 }
 
 function drawAnswer() {
@@ -187,7 +189,7 @@ function drawAnswer() {
   // Same words must not be written again, or screen readers repeat them.
   if ($('title').textContent !== title) $('title').textContent = title;
   if ($('reason').textContent !== reason) $('reason').textContent = reason;
-  $('seats').replaceChildren(seats(sunnyOf(result.sit)));
+  $('seats').replaceChildren(seatsFor(result.sit));
   if (riding) drawRide(result, title, reason);
   drawCalls(result, minute);
   drawRoute(result, minute);
@@ -214,7 +216,7 @@ function drawRide({ sit, pieces }, title, reason) {
   const left = exit - board;
   $('ride-bus').textContent = trip.number;
   $('ride-place').textContent = `Near ${stops[board][0]}`;
-  $('ride-seats').replaceChildren(seats(sunnyOf(sit)));
+  $('ride-seats').replaceChildren(seatsFor(sit));
   if ($('ride-title').textContent !== title) $('ride-title').textContent = title;
   $('ride-next').textContent = sit === 'dark' ? reason : nextSun(sunRuns(times.slice(board, exit + 1), pieces));
   $('ride-left').textContent = left === 1 ? 'Next stop is yours' : `${left} stops left`;
@@ -331,7 +333,7 @@ function finderRow({ bus, direction, hop }, here) {
   where.textContent = [
     `Near ${stops[hop][0]}`,
     here && distanceText(apart(bus.place, here)),
-    minutes > 2 && `${minutes} min ago`,
+    minutes > 2 && `${minutes}\u00a0min ago`,
   ].filter(Boolean).join(', ');
   row.append(name, to, where);
   row.addEventListener('click', () => startRide(bus, direction, hop));
@@ -619,6 +621,8 @@ function listen() {
     refreshNow();
     $('time').focus();
   });
+  const options = document.querySelector('.options');
+  options.addEventListener('toggle', () => options.open && options.scrollIntoView({ block: 'nearest' }));
   const redrawMap = () => {
     const minute = Number($('time').value);
     drawRoute(ride(minute), minute);

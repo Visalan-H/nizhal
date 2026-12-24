@@ -2,7 +2,7 @@
 
 import { seats } from './draw.js';
 import { apart } from './live.js';
-import { findBuses } from './routes.js';
+import { findBuses, shortName } from './routes.js';
 import { departuresByStop, findStops, ridesFrom, stopsNear, withArrivals } from './stop.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,8 +14,10 @@ const element = (tag, text = '') => Object.assign(document.createElement(tag), {
 
 export function distanceText(metres) {
   if (metres < 100) return 'right here';
-  return metres < 950 ? `${Math.round(metres / 100) * 100} m away` : `${(metres / 1000).toFixed(1)} km away`;
+  return metres < 950 ? `${Math.round(metres / 100) * 100}\u00a0m away` : `${(metres / 1000).toFixed(1)}\u00a0km away`;
 }
+
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 // app: { stops, buses, recent(), missing(typed), shade(ride), feed(), place(), openBus(ride) }.
 // A ride from the search has only a number.
@@ -26,6 +28,7 @@ export function startHome(app) {
   let feed = null; // { live, labels }, or null when live buses are not available.
   let all = false;
   let turn = 0;
+  let searching = false;
 
   function savedStop() {
     try {
@@ -36,14 +39,13 @@ export function startHome(app) {
     }
   }
 
-  const searching = () => document.activeElement === $('search') || $('search').value.trim() !== '';
-
   function row(lead, small, title, note, onClick) {
     const button = element('button');
     const first = element('span');
     const second = element('span');
     button.type = 'button';
     first.append(element('b', lead), element('small', small));
+    first.classList.toggle('long', lead.length > 4);
     second.append(element('strong', title), element('small', note));
     button.append(first, second);
     button.addEventListener('click', onClick);
@@ -51,21 +53,21 @@ export function startHome(app) {
   }
 
   function rideRow(ride) {
-    const { label, note, sunny } = app.shade(ride);
+    const { label, note, sunny, aisle } = app.shade(ride);
     const when = ride.minutes === undefined ? '' : ride.minutes < 1 ? 'Now' : `${ride.minutes} min`;
-    const button = row(ride.number, when, ride.to, note, () => app.openBus(ride));
-    if (ride.from !== stop[0]) button.children[1].append(element('small', `From ${ride.from}`));
+    const button = row(ride.number, when, shortName(ride.to), note, () => app.openBus(ride));
+    if (ride.from !== stop[0]) button.children[1].append(element('small', `From ${shortName(ride.from)}`));
     const sit = element('span');
     sit.className = 'sit';
-    sit.append(seats(sunny), element('b', label));
+    sit.append(seats(sunny, aisle), element('b', label));
     button.append(sit);
     return button;
   }
 
   function busRow(number) {
     const { stops } = app.buses.get(number)[0];
-    return row(number, '', stops.at(-1)[0], `From ${stops[0][0]}`, () => {
-      $('search').value = '';
+    return row(number, '', shortName(stops.at(-1)[0]), `From ${shortName(stops[0][0])}`, () => {
+      closeSearch();
       app.openBus((stop && ridesFrom(app.stops, app.buses, stop).find((ride) => ride.number === number)) ?? { number });
     });
   }
@@ -73,7 +75,7 @@ export function startHome(app) {
   function stopRow(found, metres) {
     const numbers = [...new Set(ridesFrom(app.stops, app.buses, found).map((ride) => ride.number))];
     const note = numbers.slice(0, 5).join(', ') + (numbers.length > 5 ? ` and ${numbers.length - 5} more` : '');
-    const button = row('', '', found[0], [metres !== undefined && distanceText(metres), note].filter(Boolean).join('. '), () => choose(found));
+    const button = row('', '', found[0], [metres !== undefined && capital(distanceText(metres)), note].filter(Boolean).join('. '), () => choose(found));
     button.className = 'stop-row';
     return button;
   }
@@ -89,7 +91,7 @@ export function startHome(app) {
       list.push(...buses, ...stops);
       if (!list.length) list.push(element('p', app.missing(typed)));
     } else {
-      if (here) list.push(element('h3', 'Stops near you'), ...near(4).map((n) => stopRow(n.stop, n.metres)));
+      if (here) list.push(element('h3', 'Stops near you'), ...near(5).filter((n) => n.stop !== stop).slice(0, 4).map((n) => stopRow(n.stop, n.metres)));
       const recent = app.recent();
       if (recent.length) list.push(element('h3', 'Recent buses'), ...recent.map(busRow));
       if (!list.length) list.push(element('p', 'Type a bus number, or the name of a stop.'));
@@ -117,7 +119,8 @@ export function startHome(app) {
     $('stop-name').textContent = stop?.[0] ?? 'Which side is shady?';
     $('locate').textContent = stop ? 'Nearest stop' : 'Find my nearest stop';
     $('home').classList.toggle('empty', !stop);
-    if (searching() || !stop) drawSearch();
+    $('home').classList.toggle('searching', searching);
+    if (searching || !stop) drawSearch();
     else drawStop();
   }
 
@@ -125,7 +128,7 @@ export function startHome(app) {
 
   function sayTimes() {
     const away = here && apart(stop.slice(1), here);
-    const place = away !== null && away < NEARBY ? `${distanceText(away)[0].toUpperCase()}${distanceText(away).slice(1)}. ` : '';
+    const place = away !== null && away < NEARBY ? `${capital(distanceText(away))}. ` : '';
     say(place + (feed ? 'Times are estimates.' : 'No live bus times now.'));
   }
 
@@ -136,14 +139,27 @@ export function startHome(app) {
     if (mine !== turn) return;
     feed = loaded ?? null;
     sayTimes();
-    if (!searching()) draw();
+    if (!searching) draw();
+  }
+
+  function openSearch() {
+    searching = true;
+    draw();
+    scrollTo(0, 0);
+  }
+
+  function closeSearch() {
+    if (!searching) return;
+    searching = false;
+    $('search').value = '';
+    $('search').blur();
+    draw();
   }
 
   function choose(next) {
+    closeSearch();
     stop = next;
     all = false;
-    $('search').value = '';
-    $('search').blur();
     try {
       localStorage.setItem(SAVED, JSON.stringify(stop));
     } catch {}
@@ -156,6 +172,12 @@ export function startHome(app) {
   async function locate() {
     say('Looking for your nearest stop');
     here = await app.place();
+    // A rider who began to type meanwhile keeps the search.
+    if (searching) {
+      say('');
+      draw();
+      return refresh();
+    }
     if (!here) return say('Your phone did not share your location. Search for your stop below.');
     const [nearest] = near(1);
     if (!nearest) return say('No bus stop near you. Search for one below.');
@@ -164,17 +186,17 @@ export function startHome(app) {
 
   $('locate').addEventListener('click', locate);
   $('search').addEventListener('input', draw);
-  $('search').addEventListener('focus', draw);
-  $('search').addEventListener('blur', (e) => $('board-list').contains(e.relatedTarget) || draw());
+  $('search').addEventListener('focus', openSearch);
+  $('cancel').addEventListener('click', closeSearch);
+  $('home').addEventListener('focusout', (e) => {
+    if (!$('home').contains(e.relatedTarget) && !$('search').value.trim()) closeSearch();
+  });
   $('search').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && $('search').value.trim()) $('board-list').querySelector('button')?.click();
-    if (e.key === 'Escape') {
-      $('search').value = '';
-      $('search').blur();
-    }
+    if (e.key === 'Escape') closeSearch();
   });
-  // Keeps focus in the box, so blur does not redraw the list before the click lands.
-  $('board-list').addEventListener('mousedown', (e) => searching() && e.preventDefault());
+  // Keeps focus in the box, so the list is not redrawn before the click lands.
+  $('board-list').addEventListener('mousedown', (e) => searching && e.preventDefault());
 
   draw();
   if (stop) say('Looking for live buses');

@@ -23,10 +23,12 @@
       <p id="stop-note" role="status"></p>
     </div>
     <button id="resume" type="button" hidden></button>
+    <div class="find">
+      <input id="search" type="search" aria-label="Bus number or stop" placeholder="Bus number or stop" autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button id="cancel" type="button">Cancel</button>
+    </div>
     <div id="board-list"></div>
-    <input id="search" type="search" aria-label="Bus number or stop" placeholder="Bus number or stop" autocomplete="off" spellcheck="false" enterkeyhint="go">
   </section>
-
 
   <section class="sign on-plan" aria-label="Your bus">
     <input id="number" role="combobox" aria-label="Bus number" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
@@ -43,12 +45,12 @@
   </section>
 
   <section class="answer on-plan" aria-label="Where to sit">
-    <div role="status">
+    <div class="verdict" role="status">
       <h2 id="title"></h2>
+      <div id="seats"></div>
       <p id="reason"></p>
       <p id="note" hidden></p>
     </div>
-    <div id="seats"></div>
     <div id="road" aria-hidden="true"></div>
   </section>
 
@@ -112,7 +114,7 @@
 </div>
 <dialog id="finder" aria-labelledby="finder-title">
   <div class="finder-head">
-    <h2 id="finder-title"></h2>
+    <h2 id="finder-title" tabindex="-1" autofocus></h2>
     <button id="finder-close" type="button" aria-label="Close">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>

@@ -1,6 +1,9 @@
 // The seats and the road of the bus page.
 
-const ROOM = 30; // Pixels that one name on the road needs.
+import { shortName } from './routes.js';
+
+const ROOM = 30; // Pixels that one name on the road needs, at least.
+const GAP = 8; // Pixels between two names.
 
 function box(className, text = '') {
   const element = document.createElement('span');
@@ -9,11 +12,12 @@ function box(className, text = '') {
   return element;
 }
 
-// Two seats on each side of the aisle. The shady ones are blue.
-export function seats(sunny) {
+// Two seats on each side of the aisle. The shady ones are blue. The aisle seat can have a ring.
+export function seats(sunny, ringed = false) {
   const row = box('seats');
   row.setAttribute('aria-hidden', 'true');
   row.append(...['left', 'left', 'aisle', 'right', 'right'].map((side) => box(side === sunny ? 'sun' : side)));
+  if (ringed) row.children[3].classList.add('ringed');
   return row;
 }
 
@@ -41,18 +45,20 @@ export function drawRoad(road, { stops, times }, { board, exit }, runs) {
     notes.push(note);
   }
 
+  road.replaceChildren(lane, ...notes);
   const taken = [];
-  const names = [];
   const rest = Array.from({ length: Math.max(exit - board - 1, 0) }, (_, i) => board + 1 + i);
   const turns = runs.slice(1).map(({ stop }) => board + stop);
   for (const i of [board, exit, ...turns, ...rest]) {
     const minutes = times[i] - times[board];
     const y = (minutes / total) * height;
-    if (taken.some((other) => Math.abs(other - y) < ROOM)) continue;
-    taken.push(y);
-    const name = box(i === board || i === exit ? 'name end' : 'name', stops[i][0]);
+    const hits = (tall) => taken.some((other) => Math.abs(other.y - y) < Math.max(ROOM, (other.tall + tall) / 2 + GAP));
+    if (hits(0)) continue;
+    const name = box(i === board || i === exit ? 'name end' : 'name', shortName(stops[i][0]));
     name.style.top = percent(minutes);
-    names.push(name);
+    road.append(name);
+    // A long name takes two or three lines, so its height is known only on the page.
+    if (hits(name.offsetHeight)) name.remove();
+    else taken.push({ y, tall: name.offsetHeight });
   }
-  road.replaceChildren(lane, ...names, ...notes);
 }
