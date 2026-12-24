@@ -1,6 +1,7 @@
 import { findBuses, groupByNumber, plain, returnTrip, reversed } from './routes.js';
 import { rideShade, sunPosition } from './sun.js';
 import { allRoads, drawMap } from './map.js';
+import { apart, hopAt, liveBuses, waysOf } from './live.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVED = 'nizhal-trip-2';
@@ -8,6 +9,7 @@ const FIRST_VISIT = { number: '29C' };
 const RECENT_LIMIT = 5;
 // Started in December 2026, but no stop list is published yet.
 const TOO_NEW = ['170V', '63X', '114AX'];
+const NEARBY = 3000; // Metres.
 const BACK_TO_NOW = 5 * 60000; // Time away after which the page returns to the current time.
 
 let buses = new Map();
@@ -17,6 +19,8 @@ let recent = [];
 let hiddenAt = 0;
 let live = true; // Follows the clock until the time or date is changed.
 let active = -1;
+let riding = null; // The id of the live bus the rider is on.
+let found = null; // What the finder last loaded: { live, labels, here }.
 
 const directions = () => buses.get(trip.number) ?? [];
 const current = () => directions()[trip.direction];
@@ -52,6 +56,7 @@ function ride(minute) {
 }
 
 function chooseBus(number, saved = {}) {
+  riding = null;
   const list = buses.get(number);
   if (Number.isInteger(saved.reversedFrom) && list[saved.reversedFrom]) {
     const source = list[saved.reversedFrom];
@@ -70,7 +75,7 @@ function chooseBus(number, saved = {}) {
 
 function save() {
   try {
-    localStorage.setItem(SAVED, JSON.stringify({ ...trip, reversedFrom: current().reversedFrom, recent, skip: $('skip').checked }));
+    localStorage.setItem(SAVED, JSON.stringify({ ...trip, board: riding ? 0 : trip.board, reversedFrom: current().reversedFrom, recent, skip: $('skip').checked }));
   } catch {}
 }
 
@@ -150,6 +155,8 @@ function drawAnswer() {
   $('time').setAttribute('aria-valuetext', `${clockText(minute)}, ${title}`);
   $('date-text').textContent = dateText();
   $('now').hidden = live;
+  $('clock-label').textContent = riding ? 'Now' : 'Leaving at';
+  $('ride').textContent = riding ? `Riding ${riding}. Tap to stop` : "I'm on this bus";
   drawOptions();
   // Same words must not be written again, or screen readers repeat them.
   if ($('title').textContent !== title) $('title').textContent = title;
@@ -216,6 +223,124 @@ function busPicture() {
     <circle class="wheel" cx="190" cy="100" r="7"/>
     <path class="door" d="M102 117V132M102 267V282"/>
     ${seats.join('')}`;
+}
+
+// Null when the phone does not share its place. Browsers only share it with https pages.
+function myPlace() {
+  if (!window.isSecureContext || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => resolve([coords.latitude, coords.longitude]),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 20000 },
+    );
+  });
+}
+
+async function openFinder() {
+  const mine = (found = {});
+  $('finder-title').textContent = `Which ${trip.number} are you on?`;
+  $('finder-status').textContent = 'Looking for live buses';
+  $('finder-list').replaceChildren();
+  $('plate').value = '';
+  $('finder').showModal();
+  try {
+    const [live, labels, here] = await Promise.all([liveBuses(), load('live'), myPlace()]);
+    if (found !== mine) return;
+    found = { live, labels, here };
+    drawFinder();
+  } catch (error) {
+    console.error(error);
+    if (found === mine) $('finder-status').textContent = 'Live buses are not available now. Pick your stop below the time bar instead.';
+  }
+}
+
+function drawFinder() {
+  const { live, labels, here } = found;
+  if (!live) return;
+  const plate = plain($('plate').value);
+  const typed = plate.length > 2;
+  const far = (bus) => (here ? apart(bus.place, here) : 0);
+  const rows = live
+    .filter((bus) => buses.has(bus.number))
+    .filter((bus) => (typed ? plain(bus.id).includes(plate) : bus.number === trip.number && far(bus) < NEARBY))
+    .sort((a, b) => far(a) - far(b))
+    .slice(0, here || typed ? 3 : undefined)
+    .flatMap((bus) => waysOf(buses.get(bus.number), labels[bus.number], bus).map((way) => ({ bus, ...way })));
+  // Without a place to sort by, the direction on screen comes first, in the order of its stops.
+  if (!here) rows.sort((a, b) => (b.direction === trip.direction) - (a.direction === trip.direction) || a.direction - b.direction || a.hop - b.hop);
+  $('finder-list').replaceChildren(...rows.map((row) => finderRow(row, here)));
+  if (rows.length) $('finder-status').textContent = here || typed ? '' : 'Pick the one at your stop.';
+  else if (typed) $('finder-status').textContent = `No live bus has ${plate} on it.`;
+  else $('finder-status').textContent = `No live ${trip.number} ${here ? 'near you' : 'running'} now.`;
+}
+
+function distanceText(metres) {
+  if (metres < 100) return 'right here';
+  return metres < 950 ? `${Math.round(metres / 100) * 100} m away` : `${(metres / 1000).toFixed(1)} km away`;
+}
+
+function finderRow({ bus, direction, hop }, here) {
+  const { stops } = buses.get(bus.number)[direction];
+  const row = document.createElement('button');
+  const name = document.createElement('b');
+  const to = document.createElement('strong');
+  const where = document.createElement('small');
+  const minutes = Math.round(bus.age / 60);
+  row.type = 'button';
+  name.textContent = bus.id;
+  to.textContent = `${bus.number === trip.number ? 'To' : `${bus.number} to`} ${shortName(stops.at(-1)[0])}`;
+  where.textContent = [
+    `Near ${stops[hop][0]}`,
+    here && distanceText(apart(bus.place, here)),
+    minutes > 2 && `${minutes} min ago`,
+  ].filter(Boolean).join(', ');
+  row.append(name, to, where);
+  row.addEventListener('click', () => startRide(bus, direction, hop));
+  return row;
+}
+
+function startRide(bus, direction, hop) {
+  const { here } = found;
+  const same = trip.number === bus.number && trip.direction === direction;
+  const { exit } = trip;
+  if (trip.number !== bus.number) chooseBus(bus.number);
+  const way = directions()[direction];
+  // The phone knows its place better than the feed does.
+  const board = (here && hopAt(way, here)) ?? hop;
+  riding = bus.id;
+  trip = { ...trip, direction, board, exit: same && exit > board ? exit : way.stops.length - 1 };
+  setNow();
+  drawTrip();
+  $('finder').close();
+}
+
+// Moves the start of the ride along with the bus. A failed lookup leaves it where it was.
+async function followRide() {
+  const id = riding;
+  const here = (await myPlace()) ?? (await liveBuses().catch(() => [])).find((bus) => bus.id === id)?.place;
+  if (!here || riding !== id) return;
+  const hop = hopAt(current(), here, trip.board);
+  if (hop === null || hop === trip.board) return;
+  if (hop >= trip.exit) stopRide();
+  else {
+    trip.board = hop;
+    drawTrip();
+  }
+}
+
+function stopRide() {
+  riding = null;
+  trip.board = 0;
+  drawTrip();
+}
+
+function listenToFinder() {
+  $('ride').addEventListener('click', () => (riding ? stopRide() : openFinder()));
+  $('plate').addEventListener('input', drawFinder);
+  $('finder-close').addEventListener('click', () => $('finder').close());
+  $('finder').addEventListener('click', (e) => e.target === $('finder') && $('finder').close());
+  $('finder').addEventListener('close', () => (found = null));
 }
 
 function matchRow(number) {
@@ -328,12 +453,15 @@ function listenToNumber() {
 
 function listen() {
   listenToNumber();
+  listenToFinder();
   $('direction').addEventListener('change', (e) => {
     const direction = Number(e.target.value);
+    riding = null;
     trip = { ...trip, direction, board: 0, exit: directions()[direction].stops.length - 1 };
     drawTrip();
   });
   $('board').addEventListener('change', (e) => {
+    riding = null;
     trip.board = Number(e.target.value);
     if (trip.exit <= trip.board) trip.exit = current().stops.length - 1;
     drawTrip();
@@ -344,6 +472,7 @@ function listen() {
   });
   $('swap').addEventListener('click', () => {
     $('swap').classList.toggle('turned');
+    riding = null;
     trip = { ...trip, ...returnTrip(directions(), trip) };
     drawTrip();
   });
@@ -353,11 +482,13 @@ function listen() {
   });
   $('time').addEventListener('input', () => {
     live = false;
+    riding = null;
     drawAnswer();
   });
   $('date').addEventListener('change', () => {
     if (!$('date').value) $('date').value = chennaiNow().slice(0, 10);
     live = false;
+    riding = null;
     drawAnswer();
   });
   $('now').addEventListener('click', () => {
@@ -381,6 +512,7 @@ function listen() {
 function refreshNow() {
   setNow();
   drawAnswer();
+  if (riding) followRide();
 }
 
 function savedTrip() {

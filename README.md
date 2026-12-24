@@ -15,6 +15,7 @@ It is a static site. No build step, no server, no API keys.
 - `sun.js` finds the sun's position and compares it with the direction of the road, piece by piece.
 - `routes.js` looks up buses, directions and return trips.
 - `map.js` draws the route map. Its background is the roads that all MTC buses use, so it needs no map service.
+- `live.js` reads live bus positions when the rider taps "I'm on this bus". `data/live.json` links the feed's trip labels to our directions.
 - `app.js` draws the page.
 - `scripts/build_data.py` turns the source feed into `data/*.json`.
 
@@ -30,8 +31,14 @@ The April feed is `data/chennai-unified-gtfs.zip` in
 [ungalsoththu/ChennaiGTFS](https://github.com/ungalsoththu/ChennaiGTFS). It fills a few gaps.
 `scripts/corrections.json` lists known faults in the main feed. `scripts/new_routes.json` lists routes newer than the feed.
 
+Then get [mtc.zip](https://maps.reclaim.city/gtfs/mtc.zip) and link the live trip labels again:
+
+    python3 scripts/build_live.py mtc.zip
+
 ## Limits
 
+- Live buses come from an unofficial feed by [reclaim.city](https://api.reclaim.city/docs/). It can stop at any time. The rest of the page works without it.
+- Phones share their location only with `https` pages. Without it, the rider picks from all live buses of that number.
 - Shade from buildings, trees and clouds is ignored.
 - A few stretches with an unclear road path use a straight line between stops.
 - Rare versions of a route with the same end stops as a common one are left out.
