@@ -9,15 +9,32 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-page="home">
 <main>
-  <h1>Nizhal</h1>
+  <header>
+    <button id="back" class="on-bus" type="button"></button>
+    <h1>Nizhal</h1>
+  </header>
 
-  <section class="sign" aria-label="Your bus">
+  <section id="home" class="on-home" aria-labelledby="stop-name">
+    <div class="stop-head">
+      <h2 id="stop-name">Loading routes</h2>
+      <button id="locate" type="button">Nearest stop</button>
+      <p id="stop-note" role="status"></p>
+    </div>
+    <button id="resume" type="button" hidden></button>
+    <div class="find">
+      <input id="search" type="search" aria-label="Bus number or stop" placeholder="Bus or stop" autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <button id="cancel" type="button">Cancel</button>
+    </div>
+    <div id="board-list"></div>
+  </section>
+
+  <section class="sign on-plan" aria-label="Your bus">
     <input id="number" role="combobox" aria-label="Bus number" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
       placeholder="Bus" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
     <div class="pick towards">
-      <label for="direction">Towards</label>
+      <label for="direction">To</label>
       <strong id="direction-text"></strong>
       <select id="direction"></select>
     </div>
@@ -27,22 +44,27 @@
     <div id="matches" hidden></div>
   </section>
 
-  <section class="answer" id="answer" aria-label="Where to sit">
-    <div role="status">
-      <h2 id="title">Loading routes</h2>
+  <section class="answer on-plan" aria-label="Where to sit">
+    <div class="verdict" role="status">
+      <h2 id="title"></h2>
+      <div id="seats"></div>
       <p id="reason"></p>
       <p id="note" hidden></p>
     </div>
-    <svg id="bus" viewBox="80 50 160 310" role="img" aria-label="Bus seen from above"></svg>
+    <div id="road" aria-hidden="true"></div>
   </section>
 
-  <section class="controls" aria-label="Time and stops">
+  <section class="controls on-plan" aria-label="Time and stops">
     <div class="clock">
-      <label for="time"><span id="clock-label">Leaving at</span> <output id="clock" for="time"></output></label>
-      <button id="now" type="button">Use current time</button>
+      <label for="time">Leaving at <output id="clock" for="time"></output></label>
+      <button id="now" type="button">Now</button>
     </div>
     <input id="time" type="range" min="0" max="1435" step="5">
-    <button id="ride" type="button">I'm on this bus</button>
+    <div class="place">
+      <button id="near" type="button">Nearest stop</button>
+      <button id="ride" type="button">I'm on this bus</button>
+    </div>
+    <p id="near-status" role="status"></p>
     <details class="options">
       <summary><span id="options-text"></span></summary>
       <div class="pick"><label for="board">Get on</label><strong id="board-text"></strong><select id="board"></select></div>
@@ -51,10 +73,27 @@
       <label class="check"><span>Skip ladies' seats</span><input id="skip" type="checkbox"></label>
     </details>
   </section>
+
+  <section class="riding on-ride" aria-label="Your ride">
+    <p class="ride-head"><b id="ride-bus"></b> <span id="ride-place"></span></p>
+    <div class="ride-answer">
+      <div id="ride-seats"></div>
+      <h2 id="ride-title" role="status"></h2>
+      <p id="ride-next"></p>
+      <p id="ride-alert" role="alert"></p>
+    </div>
+    <div>
+      <p class="ride-count"><b id="ride-left"></b> <span id="ride-minutes"></span></p>
+      <progress id="ride-progress" aria-label="Stops passed"></progress>
+      <div class="pick"><label for="ride-exit">Get off</label><strong id="ride-exit-text"></strong><select id="ride-exit"></select></div>
+      <label class="check"><span>Warn me 2 stops before<small id="warn-note"></small></span><input id="warn" type="checkbox" checked></label>
+      <button id="ride-end" type="button">End ride</button>
+    </div>
+  </section>
 </main>
 
 <div class="below">
-<section class="route" id="route" aria-labelledby="route-title">
+<section class="route on-bus" id="route" aria-labelledby="route-title">
   <div class="road">
     <div class="map-heading">
       <h3 id="route-title"></h3>
@@ -68,23 +107,23 @@
   </details>
 </section>
 <footer>
-  <p>Left and right are as you face the front of the bus. The answer assumes a clear sky and ignores shade from buildings.</p>
+  <p>Left and right are as you face the front. Assumes a clear sky, ignores buildings.</p>
   <p>Routes: <a href="https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one">Reclaim Chennai</a> and <a href="https://github.com/ungalsoththu/ChennaiGTFS">Ungal Soththu</a>. Roads: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Corrected on 23 December 2026. <a href="data/LICENSE.txt">Open data, ODbL</a>.</p>
-  <p>Live bus data: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Not an MTC website.</p>
+  <p>Live buses: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Not an MTC website.</p>
 </footer>
 </div>
 <dialog id="finder" aria-labelledby="finder-title">
   <div class="finder-head">
-    <h2 id="finder-title"></h2>
+    <h2 id="finder-title" tabindex="-1" autofocus></h2>
     <button id="finder-close" type="button" aria-label="Close">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
   </div>
   <p id="finder-status" role="status"></p>
   <div id="finder-list"></div>
-  <label for="plate">Or type the number painted on the bus</label>
+  <label for="plate">Or type the number on the bus</label>
   <input id="plate" placeholder="K0647" autocomplete="off" autocapitalize="characters" spellcheck="false">
-  <p class="credit">Live bus data: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Unofficial.</p>
+  <p class="credit">Live buses: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Unofficial.</p>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>

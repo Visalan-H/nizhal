@@ -56,6 +56,14 @@ export function hopAt({ stops, legs }, place, from = 0) {
   return hop;
 }
 
+// The stop closest to a place. The last stop counts only when it is clearly closer, because some routes end where they start.
+export function nearestStop(stops, place) {
+  const away = stops.map((stop) => apart(stop.slice(1), place));
+  const last = away.length - 1;
+  const stop = away.indexOf(Math.min(...away.slice(0, last)));
+  return away[last] + 100 < away[stop] ? { stop: last, metres: away[last] } : { stop, metres: away[stop] };
+}
+
 // The ways a bus can be going, as { direction, hop }. One when the feed's trip label is known.
 // Otherwise the busiest direction and its opposite, because the bearing in the feed is often wrong.
 export function waysOf(directions, labels = {}, { label, place }) {

@@ -2,6 +2,7 @@
 // A direction is { number, trips, stops: [name, lat, lon][], times: minutes[], legs: [bearing, metres, ...][] }.
 
 export const plain = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const shortName = (stop) => stop.replace(/ Bus (Terminus|Terminal)$/i, ' B.T.').replace(/ Bus Stand$/i, ' B.S.');
 
 const distance = (a, b) => Math.hypot(a[1] - b[1], (a[2] - b[2]) * 0.974);
 
