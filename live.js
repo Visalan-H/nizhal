@@ -2,6 +2,7 @@
 
 import { legLine } from './map.js';
 
+const SHARED = 'api/live'; // Our cached copy. It exists only on the hosted site.
 const FEED = 'https://maps.reclaim.city/mapsv2/rt/vehicle_positions.json';
 const OLD = 15 * 60; // Seconds after which a position no longer helps.
 const OFF_ROUTE = 400; // Metres.
@@ -29,7 +30,9 @@ export function readFeed({ header, entity = [] }, now = Date.now() / 1000) {
 }
 
 export async function liveBuses() {
-  const response = await fetch(FEED, { signal: AbortSignal.timeout(15000) });
+  const signal = AbortSignal.timeout(15000);
+  let response = await fetch(SHARED, { signal });
+  if (response.status === 404) response = await fetch(FEED, { signal });
   if (!response.ok) throw new Error(`Live feed: ${response.status}`);
   return readFeed(await response.json());
 }

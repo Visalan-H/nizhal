@@ -3,7 +3,7 @@
 Tells you which side of a Chennai MTC bus to sit on to stay out of the sun.
 Pick a bus number, your stops and a time.
 
-It is a static site. No build step, no server, no API keys.
+It is a static site with one small cached function for live buses. No build step, no API keys.
 
 ## Run
 
@@ -44,5 +44,12 @@ Then get [mtc.zip](https://maps.reclaim.city/gtfs/mtc.zip) and link the live tri
 - Rare versions of a route with the same end stops as a common one are left out.
 - When the feed has no return trip, the outward route is reversed.
 
-Route data: [Reclaim Chennai](https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one),
-built from the Chennai One app. ODbL.
+## Hosting
+
+Vercel serves the files as they are. `api/live.js` keeps one copy of the live feed for 20 seconds and shares it with all riders, as [reclaim.city asks](https://api.reclaim.city/docs/). On a local server the page reads the feed directly.
+
+## Data licence
+
+The files in `data/` are under [ODbL](https://opendatacommons.org/licenses/odbl/). Sources: [Reclaim Chennai](https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one),
+built from the Chennai One app, [Ungal Soththu](https://github.com/ungalsoththu/ChennaiGTFS), and © OpenStreetMap contributors for the road shapes.
+Live bus data: MTC, via [reclaim.city](https://reclaim.city/).
