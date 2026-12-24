@@ -1,0 +1,12 @@
+{
+  "note": "Routes MTC started in December 2026. News reports give only the main points (The Hindu, 8 December 2026), so the road between them is an estimate.",
+  "routes": {
+    "21A": [7, ["Foreshore Estate Bus Terminus", "Mandaveli B.T.", "Thiruvalluvar Statue", "Royapettah Hospital", "Egmore Railway Station - South", "M.G.R. Central"]],
+    "21B": [7, ["Mandaveli B.T.", "Raja Annamalai Puram Rani Meyyammai School", "Secretariat", "Parrys Corner", "Egmore Railway Station - South"]],
+    "21K": [10, ["Island Ground", "Secretariat", "Kannagi Statue", "Luz Corner", "Adyar Gate", "Race Courese Road Junction", "Guru Nanak College", "Velachery B.T."]],
+    "47K": [10, ["Mandaveli B.T.", "Adyar Gate", "Kotturpuram", "Saidapet", "Thyagaraya Nagar Bus Terminus", "Thirumangalam", "Villivakkam", "ICF"]],
+    "49KX": [6, ["Island Ground", "Secretariat", "Kannagi Statue", "Luz Corner", "Mandaveli", "Adyar Gate", "Kotturpuram", "Race Courese Road Junction", "Porur Junction", "Karayanchavadi", "Poonamallee B.T."]],
+    "78K": [12, ["M.G.R. Koyambedu", "Vadapalani", "Ashok Pillar Bus Stop", "Guindy B.T.", "Kotturpuram", "Mylapore Tank"]],
+    "221K": [6, ["M.G.R. Central", "Pallavan Salai", "DMS", "Teynampet Metro Railway Station", "Kotturpuram", "Sholinganallur", "Kelambakkam", "Thiruporur Bus Stand"]]
+  }
+}

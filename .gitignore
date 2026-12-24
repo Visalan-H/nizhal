@@ -11,3 +11,6 @@ build/
 *.dll
 *.zip
 *.iso
+
+.cache/
+__pycache__/

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Find the shadier side of a Chennai MTC bus for your route and departure time.">
+<title>Nizhal | Bus shade in Chennai</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Cpath fill='%23ffc83d' d='M0 0h1v2H0z'/%3E%3Cpath fill='%232456c7' d='M1 0h1v2H1z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Nizhal</h1>
+
+  <section class="sign" aria-label="Your bus">
+    <input id="number" role="combobox" aria-label="Bus number" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
+      placeholder="Bus" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
+    <div class="pick towards">
+      <label for="direction">Towards</label>
+      <strong id="direction-text"></strong>
+      <select id="direction"></select>
+    </div>
+    <button id="swap" type="button" aria-label="Show the return trip" title="Return trip">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M3.5 9.5 8 5l4.5 4.5M16 4v15M11.5 14.5 16 19l4.5-4.5"/></svg>
+    </button>
+    <div id="matches" hidden></div>
+  </section>
+
+  <section class="answer" id="answer" aria-label="Where to sit">
+    <div role="status">
+      <h2 id="title">Loading routes</h2>
+      <p id="reason"></p>
+      <p id="note" hidden></p>
+    </div>
+    <svg id="bus" viewBox="80 50 160 310" role="img" aria-label="Bus seen from above"></svg>
+  </section>
+
+  <section class="controls" aria-label="Time and stops">
+    <div class="clock">
+      <label for="time"><span id="clock-label">Leaving at</span> <output id="clock" for="time"></output></label>
+      <button id="now" type="button">Use current time</button>
+    </div>
+    <input id="time" type="range" min="0" max="1435" step="5">
+    <button id="ride" type="button">I'm on this bus</button>
+    <details class="options">
+      <summary><span id="options-text"></span></summary>
+      <div class="pick"><label for="board">Get on</label><strong id="board-text"></strong><select id="board"></select></div>
+      <div class="pick"><label for="exit">Get off</label><strong id="exit-text"></strong><select id="exit"></select></div>
+      <div class="pick"><label for="date">Day</label><strong id="date-text"></strong><input id="date" type="date"></div>
+      <label class="check"><span>Skip ladies' seats</span><input id="skip" type="checkbox"></label>
+    </details>
+  </section>
+</main>
+
+<div class="below">
+<section class="route" id="route" aria-labelledby="route-title">
+  <div class="road">
+    <div class="map-heading">
+      <h3 id="route-title"></h3>
+      <p class="key"><span class="shady">Shade</span><span class="sunny">Sun</span></p>
+    </div>
+    <canvas id="map" role="img" aria-label="Map of the route. The list of stops below has the same facts."></canvas>
+  </div>
+  <details class="calls">
+    <summary id="calls-title"></summary>
+    <ol id="calls"></ol>
+  </details>
+</section>
+<footer>
+  <p>Left and right are as you face the front of the bus. The answer assumes a clear sky and ignores shade from buildings.</p>
+  <p>Routes: <a href="https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one">Reclaim Chennai</a> and <a href="https://github.com/ungalsoththu/ChennaiGTFS">Ungal Soththu</a>. Roads: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Corrected on 23 December 2026. <a href="data/LICENSE.txt">Open data, ODbL</a>.</p>
+  <p>Live bus data: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Not an MTC website.</p>
+</footer>
+</div>
+<dialog id="finder" aria-labelledby="finder-title">
+  <div class="finder-head">
+    <h2 id="finder-title"></h2>
+    <button id="finder-close" type="button" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <p id="finder-status" role="status"></p>
+  <div id="finder-list"></div>
+  <label for="plate">Or type the number painted on the bus</label>
+  <input id="plate" placeholder="K0647" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <p class="credit">Live bus data: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Unofficial.</p>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
