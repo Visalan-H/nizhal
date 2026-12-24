@@ -54,7 +54,7 @@ export function startHome(app) {
 
   function rideRow(ride) {
     const { label, note, sunny, aisle } = app.shade(ride);
-    const when = ride.minutes === undefined ? '' : ride.minutes < 1 ? 'Now' : `${ride.minutes} min`;
+    const when = ride.minutes === undefined ? '' : ride.minutes < 1 ? 'Now' : `~${ride.minutes}\u00a0min`;
     const button = row(ride.number, when, shortName(ride.to), note, () => app.openBus(ride));
     if (ride.from !== stop[0]) button.children[1].append(element('small', `From ${shortName(ride.from)}`));
     const sit = element('span');
@@ -74,7 +74,7 @@ export function startHome(app) {
 
   function stopRow(found, metres) {
     const numbers = [...new Set(ridesFrom(app.stops, app.buses, found).map((ride) => ride.number))];
-    const note = numbers.slice(0, 5).join(', ') + (numbers.length > 5 ? ` and ${numbers.length - 5} more` : '');
+    const note = numbers.slice(0, 3).join(', ') + (numbers.length > 3 ? ` +${numbers.length - 3}` : '');
     const button = row('', '', found[0], [metres !== undefined && capital(distanceText(metres)), note].filter(Boolean).join('. '), () => choose(found));
     button.className = 'stop-row';
     return button;
@@ -103,7 +103,7 @@ export function startHome(app) {
     const rides = withArrivals(ridesFrom(app.stops, app.buses, stop), app.buses, feed?.live ?? [], feed?.labels ?? {});
     const list = (all ? rides : rides.slice(0, FEW)).map(rideRow);
     if (rides.length > list.length) {
-      const more = element('button', `Show all ${rides.length} buses`);
+      const more = element('button', `All ${rides.length} buses`);
       more.type = 'button';
       more.className = 'more';
       more.addEventListener('click', () => {
@@ -117,7 +117,6 @@ export function startHome(app) {
 
   function draw() {
     $('stop-name').textContent = stop?.[0] ?? 'Which side is shady?';
-    $('locate').textContent = stop ? 'Nearest stop' : 'Find my nearest stop';
     $('home').classList.toggle('empty', !stop);
     $('home').classList.toggle('searching', searching);
     if (searching || !stop) drawSearch();
@@ -128,8 +127,8 @@ export function startHome(app) {
 
   function sayTimes() {
     const away = here && apart(stop.slice(1), here);
-    const place = away !== null && away < NEARBY ? `${capital(distanceText(away))}. ` : '';
-    say(place + (feed ? 'Times are estimates.' : 'No live bus times now.'));
+    const place = away !== null && away < NEARBY ? capital(distanceText(away)) : '';
+    say([place, !feed && 'No live times now'].filter(Boolean).join('. '));
   }
 
   async function refresh() {
@@ -178,7 +177,7 @@ export function startHome(app) {
       draw();
       return refresh();
     }
-    if (!here) return say('Your phone did not share your location. Search for your stop below.');
+    if (!here) return say('No location. Search for your stop below.');
     const [nearest] = near(1);
     if (!nearest) return say('No bus stop near you. Search for one below.');
     choose(nearest.stop);
@@ -200,7 +199,6 @@ export function startHome(app) {
 
   draw();
   if (stop) say('Looking for live buses');
-  else say('See every bus at your stop, and the side to sit on.');
   // Asks for the place on its own only when the rider allowed it before.
   Promise.resolve(navigator.permissions?.query({ name: 'geolocation' }))
     .then((permission) => (permission?.state === 'granted' ? locate() : refresh()))

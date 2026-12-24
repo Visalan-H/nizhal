@@ -22,6 +22,7 @@ export function seats(sunny, ringed = false) {
 }
 
 // The ride as one straight road, from the first stop at the top. Its yellow edges are in the sun.
+// It names the ends, and the stops where the sun changes sides.
 export function drawRoad(road, { stops, times }, { board, exit }, runs) {
   const height = road.clientHeight;
   if (!height) return;
@@ -38,18 +39,15 @@ export function drawRoad(road, { stops, times }, { board, exit }, runs) {
     }
     if (((to - from) / total) * height < ROOM + 8) continue;
     const note = box('note');
-    const title = document.createElement('b');
-    title.textContent = side === 'none' ? 'No side sun' : `Sun on ${side}`;
-    note.append(title, `${Math.round(sun)} min`);
+    note.textContent = side === 'none' ? 'No side sun' : `${Math.round(sun)} min sun`;
     note.style.top = percent((from + to) / 2);
     notes.push(note);
   }
 
   road.replaceChildren(lane, ...notes);
   const taken = [];
-  const rest = Array.from({ length: Math.max(exit - board - 1, 0) }, (_, i) => board + 1 + i);
   const turns = runs.slice(1).map(({ stop }) => board + stop);
-  for (const i of [board, exit, ...turns, ...rest]) {
+  for (const i of [board, exit, ...turns]) {
     const minutes = times[i] - times[board];
     const y = (minutes / total) * height;
     const hits = (tall) => taken.some((other) => Math.abs(other.y - y) < Math.max(ROOM, (other.tall + tall) / 2 + GAP));

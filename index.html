@@ -24,7 +24,7 @@
     </div>
     <button id="resume" type="button" hidden></button>
     <div class="find">
-      <input id="search" type="search" aria-label="Bus number or stop" placeholder="Bus number or stop" autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <input id="search" type="search" aria-label="Bus number or stop" placeholder="Bus or stop" autocomplete="off" spellcheck="false" enterkeyhint="go">
       <button id="cancel" type="button">Cancel</button>
     </div>
     <div id="board-list"></div>
@@ -34,7 +34,7 @@
     <input id="number" role="combobox" aria-label="Bus number" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
       placeholder="Bus" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
     <div class="pick towards">
-      <label for="direction">Towards</label>
+      <label for="direction">To</label>
       <strong id="direction-text"></strong>
       <select id="direction"></select>
     </div>
@@ -57,7 +57,7 @@
   <section class="controls on-plan" aria-label="Time and stops">
     <div class="clock">
       <label for="time">Leaving at <output id="clock" for="time"></output></label>
-      <button id="now" type="button">Use current time</button>
+      <button id="now" type="button">Now</button>
     </div>
     <input id="time" type="range" min="0" max="1435" step="5">
     <div class="place">
@@ -107,9 +107,9 @@
   </details>
 </section>
 <footer>
-  <p>Left and right are as you face the front of the bus. The answer assumes a clear sky and ignores shade from buildings.</p>
+  <p>Left and right are as you face the front. Assumes a clear sky, ignores buildings.</p>
   <p>Routes: <a href="https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one">Reclaim Chennai</a> and <a href="https://github.com/ungalsoththu/ChennaiGTFS">Ungal Soththu</a>. Roads: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Corrected on 23 December 2026. <a href="data/LICENSE.txt">Open data, ODbL</a>.</p>
-  <p>Live bus data: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Not an MTC website.</p>
+  <p>Live buses: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Not an MTC website.</p>
 </footer>
 </div>
 <dialog id="finder" aria-labelledby="finder-title">
@@ -121,9 +121,9 @@
   </div>
   <p id="finder-status" role="status"></p>
   <div id="finder-list"></div>
-  <label for="plate">Or type the number painted on the bus</label>
+  <label for="plate">Or type the number on the bus</label>
   <input id="plate" placeholder="K0647" autocomplete="off" autocapitalize="characters" spellcheck="false">
-  <p class="credit">Live bus data: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Unofficial.</p>
+  <p class="credit">Live buses: MTC, via <a href="https://reclaim.city/">reclaim.city</a>. Unofficial.</p>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>

@@ -132,32 +132,28 @@ function drawTrip() {
   drawAnswer();
 }
 
-// The closed options still show whatever differs from a full trip today.
+// The closed options still show another day or skipped seats. The road shows the stops.
 function drawOptions() {
-  const { stops } = current();
   const changes = [];
-  if (trip.board > 0 || trip.exit < stops.length - 1) {
-    changes.push(`${shortName(stops[trip.board][0])} to ${shortName(stops[trip.exit][0])}`);
-  }
   if (dateText() !== 'Today') changes.push(dateText());
-  if ($('skip').checked) changes.push("no ladies' seats");
-  $('options-text').textContent = changes.join(', ') || 'Change stops or day';
+  if ($('skip').checked) changes.push("No ladies' seats");
+  $('options-text').textContent = changes.join('. ') || 'Stops and day';
 }
 
 function verdict({ sit, minutes }) {
-  if (sit === 'dark') return ['Sit anywhere', 'The sun is down for this whole trip.'];
+  if (sit === 'dark') return ['Sit anywhere', 'The sun is down.'];
   if (sit === 'either') {
     return minutes.left + minutes.right < 1
-      ? ['Either side', 'The sun is overhead or straight ahead.']
-      : ['Either side', 'Both sides get about the same sun.'];
+      ? ['Either side', 'No sun from the side.']
+      : ['Either side', 'Same sun on both sides.'];
   }
   if (sit === 'left' && $('skip').checked) {
-    return ['Right aisle', 'The left is shadier but may be reserved.'];
+    return ['Right aisle', 'The left may be reserved.'];
   }
   const other = sit === 'left' ? 'right' : 'left';
   const [less, more] = [Math.round(minutes[sit]), Math.round(minutes[other])];
-  if (more < LITTLE) return [`Sit ${sit}`, 'Almost no side sun on this trip.'];
-  return [`Sit ${sit}`, more > less ? `${less} min of sun instead of ${more}.` : 'The sunlight is weaker on this side.'];
+  if (more < LITTLE) return [`Sit ${sit}`, 'Almost no side sun.'];
+  return [`Sit ${sit}`, more > less ? `${less} min of sun, not ${more}.` : 'Weaker sun on this side.'];
 }
 
 const sunnyOf = (sit) => ({ left: 'right', right: 'left' })[sit] ?? '';
@@ -169,11 +165,11 @@ function shadeOf({ number, direction, board, minutes = 0 }) {
   const start = new Date(Date.now() + minutes * 60000);
   const { sit, minutes: sun } = rideShade(stops.slice(board), times.slice(board), legs.slice(board), start);
   const sunny = sunnyOf(sit);
-  if (sit === 'dark') return { label: 'Any', note: 'The sun is down', sunny };
-  if (sit === 'either') return { label: 'Either', note: 'Same on both sides', sunny };
-  if (sit === 'left' && $('skip').checked) return { label: 'Right aisle', note: 'The left may be reserved', sunny, aisle: true };
+  if (sit === 'dark') return { label: 'Any', note: 'Sun is down', sunny };
+  if (sit === 'either') return { label: 'Either', note: 'Same sun', sunny };
+  if (sit === 'left' && $('skip').checked) return { label: 'Right aisle', note: 'Left may be reserved', sunny, aisle: true };
   const [less, more] = [Math.round(sun[sit]), Math.round(sun[sunny])];
-  const note = more < LITTLE ? 'Almost no side sun' : more > less ? `${less} min of sun, not ${more}` : 'Weaker sun on this side';
+  const note = more < LITTLE ? 'Almost no sun' : more > less ? `${less} min sun` : 'Weaker sun';
   return { label: sit === 'left' ? 'Left' : 'Right', note, sunny };
 }
 
@@ -206,8 +202,8 @@ function drawRoute({ pieces }, minute) {
 
 function nextSun([now, ...later]) {
   const turn = later.find(({ side, from, to }) => side !== 'none' && side !== now.side && to - from > 1);
-  if (now.side === 'none') return turn ? `Sun on the ${turn.side} in ${turn.from} min.` : 'No side sun until you get off.';
-  return turn ? `The sun moves to the ${turn.side} in ${turn.from} min.` : `The sun stays on the ${now.side} until you get off.`;
+  if (now.side === 'none') return turn ? `Sun on the ${turn.side} in ${turn.from} min` : 'No more side sun';
+  return turn ? `Sun moves ${turn.side} in ${turn.from} min` : `Sun stays on the ${now.side}`;
 }
 
 function drawRide({ sit, pieces }, title, reason) {
@@ -225,7 +221,7 @@ function drawRide({ sit, pieces }, title, reason) {
   $('ride-progress').value = board - boarded;
   $('ride-exit-text').textContent = stops[exit][0];
   $('warn').disabled = !located;
-  $('warn-note').textContent = located ? 'Works while this screen is open' : 'Needs your location';
+  $('warn-note').textContent = located ? 'Keep this screen open' : 'Needs your location';
 }
 
 function drawCalls({ pieces }, minute) {
@@ -271,11 +267,11 @@ async function boardNearby() {
   say('Looking for your nearest stop');
   const here = await myPlace();
   if (riding) return;
-  if (!here) return say('Your phone did not share your location. Pick your stop below.');
+  if (!here) return say('No location. Pick your stop below.');
   const { stops } = current();
   const { stop, metres } = nearestStop(stops, here);
   if (metres > NEARBY) return say('This route has no stop near you.');
-  if (stop === stops.length - 1) return say('You are at the last stop. Tap the arrows at the top for the return trip.');
+  if (stop === stops.length - 1) return say('This is the last stop. Tap the arrows for the return trip.');
   trip.board = stop;
   if (trip.exit <= stop) trip.exit = stops.length - 1;
   drawTrip();
@@ -296,7 +292,7 @@ async function openFinder() {
     drawFinder();
   } catch (error) {
     console.error(error);
-    if (found === mine) $('finder-status').textContent = 'Live buses are not available now. Pick your stop below the time bar instead.';
+    if (found === mine) $('finder-status').textContent = 'No live buses now. Close this and pick your stop.';
   }
 }
 
@@ -331,7 +327,7 @@ function finderRow({ bus, direction, hop }, here) {
   name.textContent = bus.id;
   to.textContent = `${bus.number === trip.number ? 'To' : `${bus.number} to`} ${shortName(stops.at(-1)[0])}`;
   where.textContent = [
-    `Near ${stops[hop][0]}`,
+    stops[hop][0],
     here && distanceText(apart(bus.place, here)),
     minutes > 2 && `${minutes}\u00a0min ago`,
   ].filter(Boolean).join(', ');
@@ -509,8 +505,8 @@ function fitNumber() {
 }
 
 const missing = (typed) => (TOO_NEW.includes(plain(typed))
-  ? `Bus ${typed.toUpperCase()} is new or just changed. MTC has not published its stops yet.`
-  : `Nothing found for ${typed}. Check the spelling or the number on the board.`);
+  ? `Bus ${typed.toUpperCase()} is new or just changed. Its stops are not published yet.`
+  : `Nothing found for ${typed}.`);
 
 function onType() {
   const typed = $('number').value.trim();
