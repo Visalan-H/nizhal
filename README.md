@@ -48,6 +48,8 @@ Then get [mtc.zip](https://maps.reclaim.city/gtfs/mtc.zip) and link the live tri
 
 Vercel serves the files as they are. `api/live.js` keeps one copy of the live feed for 20 seconds and shares it with all riders, as [reclaim.city asks](https://api.reclaim.city/docs/). On a local server the page reads the feed directly.
 
+GitHub runs the tests on every pull request. Vercel gives each pull request a preview link and puts `main` live at [nizhal.visalan.me](https://nizhal.visalan.me).
+
 ## Data licence
 
 The files in `data/` are under [ODbL](https://opendatacommons.org/licenses/odbl/). Sources: [Reclaim Chennai](https://github.com/reclaimchennai/ChennaiGTFS/tree/chennai-one-feeds/data/chennai-one),
