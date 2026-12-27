@@ -22,6 +22,8 @@ test('exact bus number comes first, spaces and case ignored', () => {
   assert.equal(findBuses(buses, '29c')[0], '29C');
   assert.equal(findBuses(buses, '29 C')[0], '29C');
   assert.deepEqual(findBuses(buses, 'zzz'), []);
+  assert.deepEqual(findBuses(buses, '29c', 2), ['29C', 'T29C']);
+  assert.deepEqual(findBuses(buses, ' '), []);
 });
 
 test('every trip has a way back that ends near the start', () => {

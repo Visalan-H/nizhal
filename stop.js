@@ -6,16 +6,18 @@ import { plain } from './routes.js';
 const SAME_NAME = 800; // Metres between the platforms of one named stop.
 const SOON = 45; // Minutes. Estimates further ahead are too rough to show.
 const BESIDE = 150; // Metres between stops that a rider sees as one place.
+const WALK = 500; // Metres from the last stop that still count as there.
+const AREA = 2500; // Metres across which stops with one first name are one part of the city.
 
 const between = (a, b) => apart(a.slice(1), b.slice(1));
 const isAt = (stop, at) => between(stop, at) < (stop[0] === at[0] ? SAME_NAME : BESIDE);
 
-// How many buses a day leave from each stop. Stops where every bus ends are not in it.
-export function departuresByStop(buses) {
+// How many buses a day leave from each stop. Stops where every bus ends are in it only with `ends`.
+export function departuresByStop(buses, ends = false) {
   const counts = new Map();
   for (const directions of buses.values()) {
     for (const { stops, trips } of directions) {
-      for (const stop of new Set(stops.slice(0, -1))) counts.set(stop, (counts.get(stop) ?? 0) + trips);
+      for (const stop of new Set(ends ? stops : stops.slice(0, -1))) counts.set(stop, (counts.get(stop) ?? 0) + trips);
     }
   }
   return counts;
@@ -36,6 +38,33 @@ export function ridesFrom(stops, buses, at) {
     });
   }
   return rides.sort((a, b) => b.trips - a.trips);
+}
+
+// The first words of a stop that spell the area, or '': "Adyar" for "Adyar Depot" in adyar, "T. Nagar" in t nagar.
+function firstWords(stop, area) {
+  const words = stop[0].split(' ');
+  const count = words.findIndex((_, i) => plain(words.slice(0, i + 1).join('')) === plain(area)) + 1;
+  return words.slice(0, count).join(' ');
+}
+
+// The rides that pass a place, with `exit`, the stop closest to it. With an area, any stop in it will do.
+export function ridesTo(rides, buses, to, area) {
+  const there = (stop) => between(stop, to) < WALK || (area && between(stop, to) < AREA && firstWords(stop, area));
+  return rides.flatMap((ride) => {
+    const { stops } = buses.get(ride.number)[ride.direction];
+    let exit = -1;
+    for (let i = ride.board + 1; i < stops.length; i++) {
+      if (there(stops[i]) && (exit < 0 || between(stops[i], to) < between(stops[exit], to))) exit = i;
+    }
+    return exit < 0 ? [] : [{ ...ride, exit }];
+  });
+}
+
+// The one side that suits every bus, or null when they differ.
+export function commonSide(sits) {
+  const sides = new Set(sits.filter((sit) => sit === 'left' || sit === 'right'));
+  if (sides.size > 1) return null;
+  return [...sides][0] ?? (sits.includes('either') ? 'either' : 'dark');
 }
 
 // One ride each way for a bus number. Rides from the chosen stop come first. A way that does not leave from it has no `board`.
@@ -88,16 +117,30 @@ export function stopsNear(departures, place, limit) {
   return found.sort((a, b) => a.metres - b.metres).slice(0, limit);
 }
 
+// Stops whose name has the typed text, busiest first. A match inside a word comes last, like "t nagar" in Besant Nagar.
 export function findStops(departures, typed, limit) {
   const wanted = plain(typed);
   if (wanted.length < 2) return [];
-  const later = (stop) => plain(stop[0]).indexOf(wanted) > 0;
+  const inside = ([name]) => {
+    const words = name.split(' ');
+    return !words.some((_, i) => plain(words.slice(i).join('')).startsWith(wanted));
+  };
   const matches = [...departures.keys()]
     .filter((stop) => plain(stop[0]).includes(wanted))
-    .sort((a, b) => later(a) - later(b) || departures.get(b) - departures.get(a));
+    .sort((a, b) => inside(a) - inside(b) || departures.get(b) - departures.get(a));
   const found = [];
   for (const stop of matches) if (!found.some((other) => other[0] === stop[0] && isAt(stop, other))) found.push(stop);
   return found.slice(0, limit);
+}
+
+// The part of the city that the typed text names, as { name, stop }, where `stop` is its busiest.
+// Null with under three stops, or when the text fits a busier stop somewhere else.
+export function areaOf(places, typed) {
+  const [stop] = findStops(places, typed, 1);
+  const name = stop && firstWords(stop, typed);
+  if (!name) return null;
+  const near = [...places.keys()].filter((other) => between(other, stop) < AREA && firstWords(other, typed));
+  return new Set(near.map((other) => other[0])).size < 3 ? null : { name, stop };
 }
 
 export function sunnySide(pieces, hop) {
@@ -119,4 +162,11 @@ export function sunRuns(times, pieces) {
     for (const p of pieces) if (p.hop === hop && p.side === side) run.sun += p.length;
   }
   return runs;
+}
+
+// What comes next for a rider in the shady seat.
+export function sunAhead(runs, sit) {
+  const sunny = runs.find(({ side, from, to }) => side === sit && to - from > 1);
+  if (!sunny) return 'Shade all the way';
+  return sunny.from === 0 ? `Sun for ${sunny.to} min, then shade` : `Shade for the next ${sunny.from} min`;
 }
