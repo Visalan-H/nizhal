@@ -307,16 +307,20 @@ function drawFinder() {
     .filter((bus) => (typed ? plain(bus.id).includes(plate) : bus.number === trip.number && far(bus) < NEARBY))
     .sort((a, b) => far(a) - far(b))
     .slice(0, here || typed ? 3 : undefined)
+    // The feed can have a bus on the wrong route, so the number on screen stays a choice.
+    .flatMap((bus) => (bus.number === trip.number ? [bus] : [{ ...bus, number: trip.number, label: undefined }, bus]))
     .flatMap((bus) => waysOf(buses.get(bus.number), labels[bus.number], bus).map((way) => ({ bus, ...way })));
+  const others = [...new Set(rows.map(({ bus }) => bus.number))].filter((number) => number !== trip.number);
   // Without a place to sort by, the direction on screen comes first, in the order of its stops.
-  if (!here) rows.sort((a, b) => (b.direction === trip.direction) - (a.direction === trip.direction) || a.direction - b.direction || a.hop - b.hop);
-  $('finder-list').replaceChildren(...rows.map((row) => finderRow(row, here)));
-  if (rows.length) $('finder-status').textContent = here || typed ? '' : 'Pick the one at your stop.';
+  if (!here) rows.sort((a, b) => (b.bus.number === trip.number) - (a.bus.number === trip.number) || (b.direction === trip.direction) - (a.direction === trip.direction) || a.direction - b.direction || a.hop - b.hop);
+  $('finder-list').replaceChildren(...rows.map((row) => finderRow(row, here, others.length > 0)));
+  if (others.length) $('finder-status').textContent = `Live data says ${others.join(' or ')}, but it can be wrong. Check the board on the bus.`;
+  else if (rows.length) $('finder-status').textContent = here || typed ? '' : 'Pick the one at your stop.';
   else if (typed) $('finder-status').textContent = `No live bus has ${plate} on it.`;
   else $('finder-status').textContent = `No live ${trip.number} ${here ? 'near you' : 'running'} now.`;
 }
 
-function finderRow({ bus, direction, hop }, here) {
+function finderRow({ bus, direction, hop }, here, mixed) {
   const { stops } = buses.get(bus.number)[direction];
   const row = document.createElement('button');
   const name = document.createElement('b');
@@ -325,7 +329,7 @@ function finderRow({ bus, direction, hop }, here) {
   const minutes = Math.round(bus.age / 60);
   row.type = 'button';
   name.textContent = bus.id;
-  to.textContent = `${bus.number === trip.number ? 'To' : `${bus.number} to`} ${shortName(stops.at(-1)[0])}`;
+  to.textContent = `${mixed ? `${bus.number} to` : 'To'} ${shortName(stops.at(-1)[0])}`;
   where.textContent = [
     stops[hop][0],
     here && distanceText(apart(bus.place, here)),
