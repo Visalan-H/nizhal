@@ -38,6 +38,18 @@ export function ridesFrom(stops, buses, at) {
   return rides.sort((a, b) => b.trips - a.trips);
 }
 
+// One ride each way for a bus number. Rides from the chosen stop come first. A way that does not leave from it has no `board`.
+export function bothWays(number, directions, rides) {
+  const whole = directions
+    .map(({ stops, reversedFrom }, direction) => ({ number, direction, reversedFrom, to: stops.at(-1)[0], from: stops[0][0] }))
+    .filter((ride) => ride.reversedFrom === undefined);
+  const ways = [...rides.filter((ride) => ride.number === number), ...whole];
+  const end = (ride) => directions[ride.direction].stops.at(-1);
+  const start = directions[ways[0].direction].stops[0];
+  const back = ways.find((ride) => between(end(ride), start) < between(end(ride), end(ways[0])));
+  return back ? [ways[0], back] : [ways[0]];
+}
+
 // Adds `minutes` to the rides with a live bus on the way, soonest first, and keeps one ride for each number and end stop.
 // The minutes come from the timetable. The age of the fix is left out, because buses run later than the timetable.
 export function withArrivals(rides, buses, live, labels) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { groupByNumber } from '../routes.js';
 import { rideShade } from '../sun.js';
-import { departuresByStop, findStops, ridesFrom, stopsNear, sunRuns, withArrivals } from '../stop.js';
+import { bothWays, departuresByStop, findStops, ridesFrom, stopsNear, sunRuns, withArrivals } from '../stop.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url)));
 const stops = read('stops');
@@ -20,6 +20,19 @@ test('a stop lists the rides that start there, and none that end there', () => {
     assert.equal(way[board][0], from);
     assert.ok(board < way.length - 1);
   }
+});
+
+test('a number gives one ride each way, from the chosen stop when the bus leaves from there', () => {
+  const search = (number, at) => bothWays(number, buses.get(number), at ? ridesFrom(stops, buses, at) : []);
+  const hall = stops.find(([name]) => name === 'AVM Rajeshwari Thirumana Mandapam');
+  const [out, back] = search('29C', hall);
+  assert.deepEqual([out.to, back.to].sort(), ['Besant Nagar B.T.', 'Perambur B.T.']);
+  assert.ok(out.board > 0 && back.board > 0);
+
+  // T29C ends at Thiruvanmiyur, so only the way to Perambur leaves from there.
+  const end = stops.find(([name]) => name === 'Thiruvanmiyur');
+  assert.deepEqual(search('T29C', end).map((r) => [r.to, r.board !== undefined]), [['Perambur B.T.', true], ['Thiruvanmiyur', false]]);
+  assert.deepEqual(search('T29C').map((r) => r.to), ['Thiruvanmiyur', 'Perambur B.T.']);
 });
 
 test('only a bus still on its way gives an arrival time', () => {

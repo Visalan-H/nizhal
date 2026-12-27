@@ -3,7 +3,7 @@
 import { seats } from './draw.js';
 import { apart } from './live.js';
 import { findBuses, shortName } from './routes.js';
-import { departuresByStop, findStops, ridesFrom, stopsNear, withArrivals } from './stop.js';
+import { bothWays, departuresByStop, findStops, ridesFrom, stopsNear, withArrivals } from './stop.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVED = 'nizhal-stop';
@@ -20,7 +20,7 @@ export function distanceText(metres) {
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
 // app: { stops, buses, recent(), missing(typed), shade(ride), feed(), place(), openBus(ride) }.
-// A ride from the search has only a number.
+// A ride from the search has no board when the bus does not leave from the chosen stop.
 export function startHome(app) {
   const departures = departuresByStop(app.buses);
   let stop = savedStop();
@@ -64,12 +64,13 @@ export function startHome(app) {
     return button;
   }
 
-  function busRow(number) {
-    const { stops } = app.buses.get(number)[0];
-    return row(number, '', shortName(stops.at(-1)[0]), `From ${shortName(stops[0][0])}`, () => {
-      closeSearch();
-      app.openBus((stop && ridesFrom(app.stops, app.buses, stop).find((ride) => ride.number === number)) ?? { number });
-    });
+  function busRows(numbers) {
+    const rides = stop ? ridesFrom(app.stops, app.buses, stop) : [];
+    return numbers.flatMap((number) => bothWays(number, app.buses.get(number), rides)).map((ride) => (
+      row(ride.number, '', shortName(ride.to), `From ${shortName(ride.from)}`, () => {
+        closeSearch();
+        app.openBus(ride);
+      })));
   }
 
   function stopRow(found, metres) {
@@ -86,14 +87,14 @@ export function startHome(app) {
     const typed = $('search').value.trim();
     const list = [];
     if (typed) {
-      const buses = findBuses(app.buses, typed, 8).map(busRow);
+      const buses = busRows(findBuses(app.buses, typed, 8));
       const stops = findStops(departures, typed, 8).map((s) => stopRow(s));
       list.push(...buses, ...stops);
       if (!list.length) list.push(element('p', app.missing(typed)));
     } else {
       if (here) list.push(element('h3', 'Stops near you'), ...near(5).filter((n) => n.stop !== stop).slice(0, 4).map((n) => stopRow(n.stop, n.metres)));
       const recent = app.recent();
-      if (recent.length) list.push(element('h3', 'Recent buses'), ...recent.map(busRow));
+      if (recent.length) list.push(element('h3', 'Recent buses'), ...busRows(recent));
       if (!list.length) list.push(element('p', 'Type a bus number, or the name of a stop.'));
     }
     $('board-list').replaceChildren(...list);
