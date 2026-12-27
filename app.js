@@ -1,29 +1,28 @@
-import { findBuses, groupByNumber, plain, returnTrip, reversed, shortName } from './routes.js';
+import { groupByNumber, plain, returnTrip, reversed, shortName } from './routes.js';
 import { rideShade, sunPosition } from './sun.js';
 import { allRoads, drawMap } from './map.js';
 import { apart, hopAt, liveBuses, nearestStop, waysOf } from './live.js';
-import { sunnySide, sunRuns } from './stop.js';
-import { drawRoad, seats } from './draw.js';
+import { sunAhead, sunnySide, sunRuns } from './stop.js';
+import { seats } from './draw.js';
 import { distanceText, startHome } from './home.js';
 
 const $ = (id) => document.getElementById(id);
-const SAVED = 'nizhal-trip-2';
-const FIRST_VISIT = { number: '29C' };
-const RECENT_LIMIT = 5;
+const SAVED = 'nizhal-rides';
+const RECENT_LIMIT = 3;
 // Started in December 2026, but no stop list is published yet.
 const TOO_NEW = ['170V', '63X', '114AX'];
 const NEARBY = 3000; // Metres.
 const LITTLE = 3; // Minutes of sun too few to compare.
 const WARN_AT = 2; // Stops before the end of the ride.
+const PHONE = 'phone'; // Stands for the bus id when the phone's place is enough.
 const BACK_TO_NOW = 5 * 60000; // Time away after which the page returns to the current time.
 
 let buses = new Map();
-let trip = { number: '', direction: 0, board: 0, exit: 0 };
+let trip = null; // { number, direction, board, exit }, or null before a bus is chosen.
 let roads = [];
-let recent = [];
+let recent = []; // The last trips, as { number, direction, board, exit, to }.
 let hiddenAt = 0;
 let live = true; // Follows the clock until the time or date is changed.
-let active = -1;
 let home;
 let riding = null; // The id of the live bus the rider is on.
 let boarded = 0; // The stop where the ride began.
@@ -65,27 +64,33 @@ function ride(minute) {
   return rideShade(stops.slice(board, exit + 1), times.slice(board, exit + 1), legs.slice(board, exit), startOf(minute));
 }
 
-function chooseBus(number, saved = {}) {
-  endRide();
+// The direction of a saved ride. A reversed one is not in the data, so it is made again.
+function directionOf({ number, direction = 0, reversedFrom }) {
   const list = buses.get(number);
-  if (Number.isInteger(saved.reversedFrom) && list[saved.reversedFrom]) {
-    const source = list[saved.reversedFrom];
-    saved.direction = list.push(reversed(source, saved.reversedFrom)) - 1;
-  }
-  const direction = list[saved.direction] ? saved.direction : 0;
-  trip = { number, direction, board: 0, exit: list[direction].stops.length - 1 };
-  const known = saved.direction === direction && saved.board < saved.exit && saved.exit <= trip.exit;
-  if (known) Object.assign(trip, { board: saved.board, exit: saved.exit });
-  recent = [number, ...recent.filter((n) => n !== number)].slice(0, RECENT_LIMIT);
-  $('number').value = number;
-  fitNumber();
-  closeMatches();
+  if (!Number.isInteger(reversedFrom) || !list[reversedFrom]) return list[direction] ? direction : 0;
+  const known = list.findIndex((way) => way.reversedFrom === reversedFrom);
+  return known < 0 ? list.push(reversed(list[reversedFrom], reversedFrom)) - 1 : known;
+}
+
+function chooseBus(number, { direction = 0, board = 0, exit } = {}) {
+  endRide();
+  const last = buses.get(number)[direction].stops.length - 1;
+  trip = { number, direction, board, exit: exit ?? last };
+  // Holds the place of this trip in the list, so a later change replaces it.
+  recent = [{ number }, ...recent];
   drawTrip();
+}
+
+// Keeps one trip for each bus and end stop. The current trip is the first.
+function remember() {
+  const { stops, reversedFrom } = current();
+  const now = { ...trip, board: riding ? boarded : trip.board, to: stops.at(-1)[0], reversedFrom };
+  recent = [now, ...recent.slice(1).filter(({ number, to }) => number !== now.number || to !== now.to)].slice(0, RECENT_LIMIT);
 }
 
 function save() {
   try {
-    localStorage.setItem(SAVED, JSON.stringify({ ...trip, board: riding ? boarded : trip.board, reversedFrom: current().reversedFrom, recent, skip: $('skip').checked }));
+    localStorage.setItem(SAVED, JSON.stringify({ recent, skip: $('skip').checked }));
   } catch {}
 }
 
@@ -116,6 +121,8 @@ function drawTrip() {
     : 'Estimated route. Only the main stops are known.';
   const options = stops.map((s, i) => new Option(s[0], i));
   drawDirections();
+  $('trip-bus').textContent = trip.number;
+  $('trip-to').textContent = shortName(stops[trip.exit][0]);
   $('direction-text').textContent = shortName(stops.at(-1)[0]);
   $('board').replaceChildren(...options.slice(0, -1));
   for (const id of ['exit', 'ride-exit']) {
@@ -126,18 +133,18 @@ function drawTrip() {
   $('board-text').textContent = shortName(stops[trip.board][0]);
   $('exit-text').textContent = shortName(stops[trip.exit][0]);
   const minutes = times[trip.exit] - times[trip.board];
-  $('route-title').textContent = `${estimated ? 'About ' : ''}${minutes} min to ${shortName(stops[trip.exit][0])}`;
-  $('calls-title').textContent = `All ${stops.length} stops`;
+  $('calls-title').textContent = `${trip.exit - trip.board} stops, ${estimated ? 'about ' : ''}${minutes} min`;
+  remember();
   save();
   drawAnswer();
 }
 
-// The closed options still show another day or skipped seats. The road shows the stops.
-function drawOptions() {
-  const changes = [];
-  if (dateText() !== 'Today') changes.push(dateText());
-  if ($('skip').checked) changes.push("No ladies' seats");
-  $('options-text').textContent = changes.join('. ') || 'Stops and day';
+// The closed options still show what the answer is for.
+function drawOptions(minute) {
+  const parts = [`From ${shortName(current().stops[trip.board][0])}`, live ? 'now' : clockText(minute)];
+  if (dateText() !== 'Today') parts.push(dateText());
+  if ($('skip').checked) parts.push("no ladies' seats");
+  $('options-text').textContent = parts.join(', ');
 }
 
 function verdict({ sit, minutes }) {
@@ -153,24 +160,27 @@ function verdict({ sit, minutes }) {
   const other = sit === 'left' ? 'right' : 'left';
   const [less, more] = [Math.round(minutes[sit]), Math.round(minutes[other])];
   if (more < LITTLE) return [`Sit ${sit}`, 'Almost no side sun.'];
-  return [`Sit ${sit}`, more > less ? `${less} min of sun, not ${more}.` : 'Weaker sun on this side.'];
+  return [`Sit ${sit}`, more > less ? less ? `${less} min of sun, not ${more}.` : `No sun. The other side gets ${more} min.` : 'Weaker sun on this side.'];
 }
 
 const sunnyOf = (sit) => ({ left: 'right', right: 'left' })[sit] ?? '';
 const seatsFor = (sit) => seats(sunnyOf(sit), sit === 'left' && $('skip').checked);
 
-// The answer in a few words, for one line of the stop page.
-function shadeOf({ number, direction, board, minutes = 0 }) {
+// The answer in a few words, for a list of buses.
+function shadeOf({ number, direction, board = 0, exit, minutes = 0 }) {
   const { stops, times, legs } = buses.get(number)[direction];
+  const end = exit ?? stops.length - 1;
   const start = new Date(Date.now() + minutes * 60000);
-  const { sit, minutes: sun } = rideShade(stops.slice(board), times.slice(board), legs.slice(board), start);
-  const sunny = sunnyOf(sit);
-  if (sit === 'dark') return { label: 'Any', note: 'Sun is down', sunny };
-  if (sit === 'either') return { label: 'Either', note: 'Same sun', sunny };
-  if (sit === 'left' && $('skip').checked) return { label: 'Right aisle', note: 'Left may be reserved', sunny, aisle: true };
-  const [less, more] = [Math.round(sun[sit]), Math.round(sun[sunny])];
-  const note = more < LITTLE ? 'Almost no sun' : more > less ? `${less} min sun` : 'Weaker sun';
-  return { label: sit === 'left' ? 'Left' : 'Right', note, sunny };
+  const result = rideShade(stops.slice(board, end + 1), times.slice(board, end + 1), legs.slice(board, end), start);
+  const { sit, minutes: sun } = result;
+  const answer = { sit, title: verdict(result)[0], sunny: sunnyOf(sit) };
+  if (sit === 'dark') return { ...answer, label: 'Any', note: 'Sun is down' };
+  if (sit === 'either') return { ...answer, label: 'Either', note: 'Same sun' };
+  if (sit === 'left' && $('skip').checked) return { ...answer, label: 'Right aisle', note: 'Left may be reserved', aisle: true };
+  const [less, more] = [Math.round(sun[sit]), Math.round(sun[answer.sunny])];
+  const some = less ? `${less}\u00a0min of sun` : 'No sun';
+  const note = more < LITTLE ? 'Almost no sun' : more > less ? some : 'Weaker sun';
+  return { ...answer, label: sit === 'left' ? 'Left' : 'Right', note };
 }
 
 function drawAnswer() {
@@ -181,7 +191,7 @@ function drawAnswer() {
   $('time').setAttribute('aria-valuetext', `${clockText(minute)}, ${title}`);
   $('date-text').textContent = dateText();
   $('now').hidden = live;
-  drawOptions();
+  drawOptions(minute);
   // Same words must not be written again, or screen readers repeat them.
   if ($('title').textContent !== title) $('title').textContent = title;
   if ($('reason').textContent !== reason) $('reason').textContent = reason;
@@ -194,16 +204,9 @@ function drawAnswer() {
 function drawRoute({ pieces }, minute) {
   const { stops, times, legs } = current();
   const { board, exit } = trip;
-  drawRoad($('road'), current(), trip, sunRuns(times.slice(board, exit + 1), pieces));
   const middle = minute + (times[exit] - times[board]) / 2;
   const sun = sunPosition(startOf(middle), stops[board][1], stops[board][2]);
   drawMap($('map'), { stops, legs, roads, board, exit, pieces, azimuth: sun.elevation > 0 ? sun.azimuth : null });
-}
-
-function nextSun([now, ...later]) {
-  const turn = later.find(({ side, from, to }) => side !== 'none' && side !== now.side && to - from > 1);
-  if (now.side === 'none') return turn ? `Sun on the ${turn.side} in ${turn.from} min` : 'No more side sun';
-  return turn ? `Sun moves ${turn.side} in ${turn.from} min` : `Sun stays on the ${now.side}`;
 }
 
 function drawRide({ sit, pieces }, title, reason) {
@@ -211,10 +214,11 @@ function drawRide({ sit, pieces }, title, reason) {
   const { board, exit } = trip;
   const left = exit - board;
   $('ride-bus').textContent = trip.number;
-  $('ride-place').textContent = `Near ${stops[board][0]}`;
+  $('ride-place').textContent = `near ${shortName(stops[board][0])}`;
   $('ride-seats').replaceChildren(seatsFor(sit));
   if ($('ride-title').textContent !== title) $('ride-title').textContent = title;
-  $('ride-next').textContent = sit === 'dark' ? reason : nextSun(sunRuns(times.slice(board, exit + 1), pieces));
+  const seated = sit === 'right' || (sit === 'left' && !$('skip').checked);
+  $('ride-next').textContent = seated ? sunAhead(sunRuns(times.slice(board, exit + 1), pieces), sit) : reason;
   $('ride-left').textContent = left === 1 ? 'Next stop is yours' : `${left} stops left`;
   $('ride-minutes').textContent = `${times[exit] - times[board]} min`;
   $('ride-progress').max = exit - boarded;
@@ -267,15 +271,34 @@ async function boardNearby() {
   say('Looking for your nearest stop');
   const here = await myPlace();
   if (riding) return;
-  if (!here) return say('No location. Pick your stop below.');
+  if (!here) return say('No location. Pick your stop.');
   const { stops } = current();
   const { stop, metres } = nearestStop(stops, here);
   if (metres > NEARBY) return say('This route has no stop near you.');
-  if (stop === stops.length - 1) return say('This is the last stop. Tap the arrows for the return trip.');
+  if (stop === stops.length - 1) return say('This is the last stop. Tap the arrows at the top for the return trip.');
   trip.board = stop;
   if (trip.exit <= stop) trip.exit = stops.length - 1;
   drawTrip();
   say(`Get on at ${stops[stop][0]}, ${distanceText(metres)}.`);
+}
+
+// The phone's own place is enough to start a ride. Without it, the rider picks a live bus.
+async function board() {
+  $('near-status').textContent = 'Finding you on the road';
+  const here = await myPlace();
+  if (document.body.dataset.page !== 'bus') return;
+  $('near-status').textContent = '';
+  if (!here) return openFinder();
+  const hop = hopAt(current(), here, trip.board) ?? hopAt(current(), here);
+  if (hop === null) {
+    $('near-status').textContent = `You are not on the ${trip.number} road. Check the bus, or wait at the stop.`;
+    return;
+  }
+  if (hop >= trip.exit) {
+    $('near-status').textContent = 'You are past your stop. Tap the arrows at the top if you go the other way.';
+    return;
+  }
+  startRide(PHONE, trip, hop, true);
 }
 
 async function openFinder() {
@@ -307,16 +330,21 @@ function drawFinder() {
     .filter((bus) => (typed ? plain(bus.id).includes(plate) : bus.number === trip.number && far(bus) < NEARBY))
     .sort((a, b) => far(a) - far(b))
     .slice(0, here || typed ? 3 : undefined)
+    // The feed can have a bus on the wrong route, so the number on screen stays a choice.
+    .flatMap((bus) => (bus.number === trip.number ? [bus] : [{ ...bus, number: trip.number, label: undefined }, bus]))
     .flatMap((bus) => waysOf(buses.get(bus.number), labels[bus.number], bus).map((way) => ({ bus, ...way })));
+  const others = [...new Set(rows.map(({ bus }) => bus.number))].filter((number) => number !== trip.number);
   // Without a place to sort by, the direction on screen comes first, in the order of its stops.
-  if (!here) rows.sort((a, b) => (b.direction === trip.direction) - (a.direction === trip.direction) || a.direction - b.direction || a.hop - b.hop);
-  $('finder-list').replaceChildren(...rows.map((row) => finderRow(row, here)));
-  if (rows.length) $('finder-status').textContent = here || typed ? '' : 'Pick the one at your stop.';
+  if (!here) rows.sort((a, b) => (b.bus.number === trip.number) - (a.bus.number === trip.number) || (b.direction === trip.direction) - (a.direction === trip.direction) || a.direction - b.direction || a.hop - b.hop);
+  $('finder-list').replaceChildren(...rows.map((row) => finderRow(row, here, others.length > 0)));
+  $('finder-title').textContent = others.length ? 'What does the board on the bus say?' : `Which ${trip.number} are you on?`;
+  if (others.length) $('finder-status').textContent = `Live data for ${plate} says ${others.join(' or ')}. It can be wrong.`;
+  else if (rows.length) $('finder-status').textContent = here || typed ? '' : 'Pick the one at your stop.';
   else if (typed) $('finder-status').textContent = `No live bus has ${plate} on it.`;
   else $('finder-status').textContent = `No live ${trip.number} ${here ? 'near you' : 'running'} now.`;
 }
 
-function finderRow({ bus, direction, hop }, here) {
+function finderRow({ bus, direction, hop }, here, mixed) {
   const { stops } = buses.get(bus.number)[direction];
   const row = document.createElement('button');
   const name = document.createElement('b');
@@ -325,30 +353,31 @@ function finderRow({ bus, direction, hop }, here) {
   const minutes = Math.round(bus.age / 60);
   row.type = 'button';
   name.textContent = bus.id;
-  to.textContent = `${bus.number === trip.number ? 'To' : `${bus.number} to`} ${shortName(stops.at(-1)[0])}`;
+  to.textContent = `${mixed ? `${bus.number} to` : 'To'} ${shortName(stops.at(-1)[0])}`;
   where.textContent = [
     stops[hop][0],
     here && distanceText(apart(bus.place, here)),
     minutes > 2 && `${minutes}\u00a0min ago`,
   ].filter(Boolean).join(', ');
   row.append(name, to, where);
-  row.addEventListener('click', () => startRide(bus, direction, hop));
+  row.addEventListener('click', () => {
+    startRide(bus.id, { number: bus.number, direction }, hop, false);
+    $('finder').close();
+  });
   return row;
 }
 
-function startRide(bus, direction, hop) {
-  const { here } = found;
-  const same = trip.number === bus.number && trip.direction === direction;
+function startRide(id, { number, direction }, hop, byPhone) {
+  const same = trip.number === number && trip.direction === direction;
   const { exit } = trip;
-  if (trip.number !== bus.number) chooseBus(bus.number);
-  const way = directions()[direction];
-  // The phone knows its place better than the feed does.
-  const board = (here && hopAt(way, here)) ?? hop;
+  if (!same) chooseBus(number, { direction });
+  const board = hop;
+  const way = current();
   endRide();
-  riding = bus.id;
+  riding = id;
   boarded = board;
-  located = Boolean(here);
-  trip = { ...trip, direction, board, exit: same && exit > board ? exit : way.stops.length - 1 };
+  located = byPhone;
+  trip = { ...trip, board, exit: same && exit > board ? exit : way.stops.length - 1 };
   warned = trip.exit - board <= WARN_AT;
   // Browsers let a page make sound later only if it starts here, on a tap.
   sound ??= window.AudioContext ? new AudioContext() : null;
@@ -357,7 +386,6 @@ function startRide(bus, direction, hop) {
   keepScreenOn();
   setNow();
   drawTrip();
-  $('finder').close();
   drawPage();
 }
 
@@ -415,34 +443,37 @@ function stopRide() {
   drawPage();
 }
 
-// The bus page has its own step in the browser history, so the phone's back button returns to the stop.
+// Each page has its own step in the browser history, so the phone's back button works.
 function drawPage() {
-  const onBus = history.state?.page === 'bus';
-  const page = onBus ? (riding ? 'ride' : 'bus') : 'home';
+  if (history.state?.page === 'bus' && !trip) history.replaceState({}, '');
+  const step = history.state ?? {};
+  const onBus = step.page === 'bus';
+  const page = onBus ? (riding ? 'ride' : 'bus') : step.page ?? 'home';
   if (document.body.dataset.page !== page) scrollTo(0, 0);
   document.body.dataset.page = page;
-  $('back').textContent = home.stopName() ?? 'All buses';
   $('resume').hidden = !riding;
-  $('resume').textContent = `On the ${trip.number}. Back to your ride`;
+  $('resume').textContent = `On the ${trip?.number}. Back to your ride`;
   if (onBus) return drawAnswer();
   setNow();
-  home.draw();
+  home.draw(step);
 }
 
-function openPage() {
-  if (history.state?.page !== 'bus') history.pushState({ page: 'bus' }, '');
+function go(step) {
+  history.pushState(step, '');
   drawPage();
+  // Keyboard and screen reader users go on from the top of the new page.
+  if (step.page !== 'search') $('main').focus({ preventScroll: true });
 }
 
-function openBus({ number, direction, board }) {
-  const exit = direction === undefined ? undefined : buses.get(number)[direction].stops.length - 1;
-  chooseBus(number, { direction, board, exit });
+function openBus(ride) {
+  chooseBus(ride.number, ride);
   setNow();
-  openPage();
+  document.querySelectorAll('.plan details').forEach((part) => (part.open = false));
+  go({ page: 'bus' });
 }
 
 function listenToFinder() {
-  $('ride').addEventListener('click', openFinder);
+  $('ride').addEventListener('click', board);
   $('ride-end').addEventListener('click', stopRide);
   $('ride-exit').addEventListener('change', (e) => {
     trip.exit = Number(e.target.value);
@@ -456,126 +487,16 @@ function listenToFinder() {
   $('finder').addEventListener('close', () => (found = null));
 }
 
-function matchRow(number) {
-  const row = document.createElement('div');
-  const name = document.createElement('b');
-  const route = document.createElement('span');
-  const { stops } = buses.get(number)[0];
-  row.setAttribute('role', 'option');
-  row.id = `bus-${plain(number)}`;
-  row.dataset.number = number;
-  name.textContent = number;
-  route.textContent = `${stops[0][0]} to ${stops.at(-1)[0]}`;
-  row.append(name, route);
-  return row;
-}
-
-function openMatches(found, heading) {
-  active = -1;
-  $('number').removeAttribute('aria-activedescendant');
-  $('matches').replaceChildren(...found.map(matchRow));
-  $('matches').setAttribute('role', 'listbox');
-  $('matches').setAttribute('aria-label', heading ?? 'Matching buses');
-  if (heading && found.length) {
-    const title = document.createElement('p');
-    title.textContent = heading;
-    $('matches').prepend(title);
-  }
-  $('matches').scrollTop = 0;
-  $('matches').hidden = !found.length;
-  $('number').setAttribute('aria-expanded', String(found.length > 0));
-}
-
-function showNote(text) {
-  const note = document.createElement('p');
-  note.setAttribute('role', 'status');
-  note.textContent = text;
-  $('matches').replaceChildren(note);
-  $('matches').hidden = false;
-}
-
-function closeMatches() {
-  $('matches').hidden = true;
-  $('number').setAttribute('aria-expanded', 'false');
-  $('number').removeAttribute('aria-activedescendant');
-}
-
-function fitNumber() {
-  $('number').classList.toggle('long', $('number').value.length > 4);
-}
-
 const missing = (typed) => (TOO_NEW.includes(plain(typed))
   ? `Bus ${typed.toUpperCase()} is new or just changed. Its stops are not published yet.`
   : `Nothing found for ${typed}.`);
 
-function onType() {
-  const typed = $('number').value.trim();
-  fitNumber();
-  const found = findBuses(buses, typed);
-  openMatches(found);
-  if (typed && !found.length) showNote(missing(typed));
-}
-
-const rows = () => [...$('matches').querySelectorAll('[role=option]')];
-
-function moveActive(step) {
-  const items = rows();
-  if (!items.length) return;
-  active = active < 0 && step < 0 ? items.length - 1 : (active + step + items.length) % items.length;
-  items.forEach((item, i) => item.setAttribute('aria-selected', String(i === active)));
-  items[active].scrollIntoView({ block: 'nearest' });
-  $('number').setAttribute('aria-activedescendant', items[active].id);
-}
-
-function listenToNumber() {
-  const box = $('number');
-  box.addEventListener('input', onType);
-  // An empty box shows the recent buses, ready for a new number.
-  box.addEventListener('focus', () => {
-    box.value = '';
-    fitNumber();
-    openMatches(recent, 'Recent buses');
-  });
-  box.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      moveActive(e.key === 'ArrowDown' ? 1 : -1);
-    } else if (e.key === 'Enter') {
-      const row = rows()[active] ?? (box.value.trim() ? rows()[0] : null);
-      if (row) chooseBus(row.dataset.number);
-      box.blur();
-    } else if (e.key === 'Escape') {
-      box.value = '';
-      box.blur();
-    }
-  });
-  box.addEventListener('blur', () => {
-    const exact = findBuses(buses, box.value, 1)[0];
-    if (exact && exact !== trip.number && plain(exact) === plain(box.value)) chooseBus(exact);
-    box.value = trip.number;
-    fitNumber();
-    closeMatches();
-  });
-  // Keeps focus in the box, so blur does not close the list before the click lands.
-  $('matches').addEventListener('mousedown', (e) => e.preventDefault());
-  $('matches').addEventListener('click', (e) => {
-    const row = e.target.closest('[role=option]');
-    if (!row) return;
-    chooseBus(row.dataset.number);
-    box.blur();
-  });
-}
-
 function listen() {
-  listenToNumber();
   listenToFinder();
   $('near').addEventListener('click', boardNearby);
   $('back').addEventListener('click', () => history.back());
-  $('resume').addEventListener('click', openPage);
-  addEventListener('popstate', () => {
-    drawPage();
-    if (history.state?.page !== 'bus') home.refresh();
-  });
+  $('resume').addEventListener('click', () => go({ page: 'bus' }));
+  addEventListener('popstate', drawPage);
   $('direction').addEventListener('change', (e) => {
     const direction = Number(e.target.value);
     endRide();
@@ -620,12 +541,12 @@ function listen() {
   const options = document.querySelector('.options');
   options.addEventListener('toggle', () => options.open && options.scrollIntoView({ block: 'nearest' }));
   const redrawMap = () => {
+    if (!trip) return;
     const minute = Number($('time').value);
     drawRoute(ride(minute), minute);
   };
   const resized = new ResizeObserver(redrawMap);
   resized.observe($('map'));
-  resized.observe($('road'));
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redrawMap);
   document.fonts?.ready.then(redrawMap);
   setInterval(() => live && !document.hidden && refreshNow(), 60000);
@@ -643,15 +564,26 @@ function listen() {
 function refreshNow() {
   setNow();
   if (history.state?.page === 'bus') drawAnswer();
-  else home.refresh();
+  else {
+    home.draw(history.state ?? {});
+    home.refresh();
+  }
 }
 
-function savedTrip() {
+// Drops saved rides that the data no longer has.
+function savedRides() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVED));
-    if (buses.has(saved?.number)) return saved;
-  } catch {}
-  return FIRST_VISIT;
+    const { recent: rides, skip } = JSON.parse(localStorage.getItem(SAVED));
+    $('skip').checked = Boolean(skip);
+    return rides.filter(({ number }) => buses.has(number))
+      .map((ride) => ({ ...ride, direction: directionOf(ride) }))
+      .filter(({ number, direction, board, exit, to }) => {
+        const { stops } = buses.get(number)[direction];
+        return stops.at(-1)[0] === to && board >= 0 && board < exit && exit < stops.length;
+      });
+  } catch {
+    return [];
+  }
 }
 
 async function load(name) {
@@ -664,16 +596,17 @@ try {
   const [stops, routes, legs] = await Promise.all(['stops', 'routes', 'legs'].map(load));
   buses = groupByNumber(stops, routes, legs);
   roads = allRoads(stops, legs);
-  const saved = savedTrip();
-  recent = (saved.recent ?? []).filter((number) => buses.has(number));
-  $('skip').checked = Boolean(saved.skip);
+  recent = savedRides();
+  trip = recent[0] ? { ...recent[0] } : null;
   setNow();
-  chooseBus(saved.number, saved);
+  if (trip) drawTrip();
   let labels;
   home = startHome({
     stops,
     buses,
     openBus,
+    go,
+    back: () => history.back(),
     missing,
     recent: () => recent,
     shade: shadeOf,
@@ -684,6 +617,5 @@ try {
   drawPage();
 } catch (error) {
   console.error(error);
-  $('stop-name').textContent = 'Routes did not load';
-  $('stop-note').textContent = 'Check your connection, then reload the page.';
+  $('board-list').textContent = 'Routes did not load. Check your connection, then reload the page.';
 }

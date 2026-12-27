@@ -4,6 +4,8 @@
 export const plain = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const shortName = (stop) => stop.replace(/ Bus (Terminus|Terminal)$/i, ' B.T.').replace(/ Bus Stand$/i, ' B.S.');
 
+const STARTS = 3; // How much more a number counts when it starts with the typed text.
+
 const distance = (a, b) => Math.hypot(a[1] - b[1], (a[2] - b[2]) * 0.974);
 
 export function groupByNumber(stops, routes, roads) {
@@ -42,13 +44,23 @@ export function reversed({ number, stops, times, legs }, reversedFrom) {
   };
 }
 
+// The exact number first, then the busiest numbers that contain the text, like T29C for "29c".
 export function findBuses(buses, typed, limit = 30) {
   const wanted = plain(typed);
   if (!wanted) return [];
-  const starts = [...buses.keys()].filter((n) => plain(n).startsWith(wanted));
-  return starts
-    .sort((a, b) => plain(a).length - plain(b).length || a.localeCompare(b, 'en', { numeric: true }))
-    .slice(0, limit);
+  const rank = (number) => {
+    const at = plain(number).indexOf(wanted);
+    if (at < 0) return 0;
+    if (plain(number) === wanted) return Infinity;
+    const trips = buses.get(number).reduce((sum, way) => sum + way.trips, 1);
+    return at === 0 ? trips * STARTS : trips;
+  };
+  return [...buses.keys()]
+    .map((number) => [number, rank(number)])
+    .filter(([, score]) => score)
+    .sort(([a, x], [b, y]) => (x === y ? 0 : y - x) || a.localeCompare(b, 'en', { numeric: true }))
+    .slice(0, limit)
+    .map(([number]) => number);
 }
 
 function nearest(stops, target) {

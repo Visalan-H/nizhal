@@ -1,7 +1,7 @@
 # Nizhal
 
 Tells you which side of a Chennai MTC bus to sit on to stay out of the sun.
-It opens on your nearest stop and shows the side for every bus there. Tap a bus to see where the sun is along the road.
+Type a bus number or a place, and it shows the side to sit on. The map shows which side of the road the sun is on.
 On the bus, it shows the stops left and warns you before yours.
 
 It is a static site with one small cached function for live buses. No build step, no API keys.
@@ -16,9 +16,9 @@ It is a static site with one small cached function for live buses. No build step
 - `sun.js` finds the sun's position and compares it with the direction of the road, piece by piece.
 - `routes.js` looks up buses, directions and return trips.
 - `map.js` draws the route map. Its background is the roads that all MTC buses use, so it needs no map service.
-- `live.js` reads live bus positions when the rider taps "I'm on this bus". `data/live.json` links the feed's trip labels to our directions.
+- `live.js` reads live bus positions for arrival times, and for riders who do not share their location. `data/live.json` links the feed's trip labels to our directions.
 - `stop.js` finds the buses at a stop, estimates when they arrive and splits a ride into sunny stretches.
-- `home.js` draws the stop page. `draw.js` draws the seats and the road.
+- `home.js` draws the front page, the search and the lists of buses. `draw.js` draws the seats.
 - `app.js` draws the bus page and the ride page.
 - `scripts/build_data.py` turns the source feed into `data/*.json`.
 
